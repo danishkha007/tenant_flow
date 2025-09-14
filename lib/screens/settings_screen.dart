@@ -19,7 +19,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _ownerUPIController = TextEditingController();
   final _electricityRateController = TextEditingController();
   final StorageService _storageService = StorageService();
-
   bool _isLoading = false;
   bool _hasChanges = false;
 
@@ -49,7 +48,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _isLoading = true;
     });
-
     try {
       final settings = await _storageService.readSettings();
       setState(() {
@@ -294,121 +292,107 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // Widget _buildBackupSyncSection() {
-  //   return Consumer<DriveService>(
-  //     builder: (context, driveService, child) {
-  //       return ClassyCard(
-  //         child: Column(
-  //           crossAxisAlignment: CrossAxisAlignment.start,
-  //           children: [
-  //             SectionHeader(
-  //               title: 'Backup & Sync',
-  //               icon: Icons.cloud_sync,
-  //               trailing: driveService.isConnected
-  //                   ? Icon(Icons.cloud_done, color: Colors.green)
-  //                   : Icon(Icons.cloud_off, color: Colors.red),
-  //             ),
-  //             const SizedBox(height: 16),
-  //
-  //             // Auto Sync Toggle
-  //             ListTile(
-  //               leading: Icon(Icons.sync, color: Colors.blue),
-  //               title: Text('Auto Sync'),
-  //               subtitle: Text('Automatically backup to Google Drive daily'),
-  //               trailing: Switch(
-  //                 value: driveService.autoSyncEnabled,
-  //                 onChanged: driveService.toggleAutoSync,
-  //               ),
-  //               shape: RoundedRectangleBorder(
-  //                 borderRadius: BorderRadius.circular(8),
-  //               ),
-  //             ),
-  //
-  //             const Divider(height: 1),
-  //
-  //             // Manual Backup
-  //             ListTile(
-  //               leading: Icon(Icons.backup, color: Colors.orange),
-  //               title: Text('Backup Now'),
-  //               subtitle: driveService.lastSyncTime != null
-  //                   ? Text('Last backup: ${_formatDateTime(driveService.lastSyncTime!)}')
-  //                   : Text('No backup yet'),
-  //               trailing: driveService.isLoading
-  //                   ? SizedBox(
-  //                 width: 20,
-  //                 height: 20,
-  //                 child: CircularProgressIndicator(strokeWidth: 2),
-  //               )
-  //                   : Icon(Icons.arrow_forward_ios),
-  //               onTap: driveService.isLoading ? null : () => _performBackup(driveService),
-  //               shape: RoundedRectangleBorder(
-  //                 borderRadius: BorderRadius.circular(8),
-  //               ),
-  //             ),
-  //
-  //             const Divider(height: 1),
-  //
-  //             // Full Restore
-  //             ListTile(
-  //               leading: Icon(Icons.restore, color: Colors.green),
-  //               title: Text('Restore All Data'),
-  //               subtitle: Text('Restore all data from Google Drive backup'),
-  //               trailing: Icon(Icons.arrow_forward_ios),
-  //               onTap: driveService.isLoading ? null : () => _performFullRestore(driveService),
-  //               shape: RoundedRectangleBorder(
-  //                 borderRadius: BorderRadius.circular(8),
-  //               ),
-  //             ),
-  //
-  //             const Divider(height: 1),
-  //
-  //             // Selective Restore
-  //             ListTile(
-  //               leading: Icon(Icons.restore_page, color: Colors.purple),
-  //               title: Text('Selective Restore'),
-  //               subtitle: Text('Choose specific data to restore'),
-  //               trailing: Icon(Icons.arrow_forward_ios),
-  //               onTap: driveService.isLoading ? null : () => _showSelectiveRestoreDialog(driveService),
-  //               shape: RoundedRectangleBorder(
-  //                 borderRadius: BorderRadius.circular(8),
-  //               ),
-  //             ),
-  //
-  //             if (driveService.errorMessage != null) ...[
-  //               const SizedBox(height: 12),
-  //               Container(
-  //                 padding: const EdgeInsets.all(12),
-  //                 decoration: BoxDecoration(
-  //                   color: Colors.red.withOpacity(0.1),
-  //                   borderRadius: BorderRadius.circular(8),
-  //                   border: Border.all(color: Colors.red.withOpacity(0.3)),
-  //                 ),
-  //                 child: Row(
-  //                   children: [
-  //                     Icon(Icons.error_outline, color: Colors.red, size: 20),
-  //                     const SizedBox(width: 8),
-  //                     Expanded(
-  //                       child: Text(
-  //                         driveService.errorMessage!,
-  //                         style: TextStyle(color: Colors.red[700]),
-  //                       ),
-  //                     ),
-  //                     IconButton(
-  //                       onPressed: driveService.clearError,
-  //                       icon: Icon(Icons.close, color: Colors.red, size: 20),
-  //                       padding: EdgeInsets.zero,
-  //                       constraints: BoxConstraints(),
-  //                     ),
-  //                   ],
-  //                 ),
-  //               ),
-  //             ],
-  //           ],
-  //         ),
-  //       );
-  //     },
-  //   );
-  // }
+  Widget _buildBackupSyncSection() {
+    return Consumer<DriveService>(
+      builder: (context, driveService, child) {
+        return ClassyCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SectionHeader(
+                title: 'Backup & Sync',
+                icon: Icons.cloud_sync,
+                trailing: driveService.isConnected
+                    ? Icon(Icons.cloud_done, color: Colors.green)
+                    : Icon(Icons.cloud_off, color: Colors.red),
+              ),
+              const SizedBox(height: 16),
+
+              // Auto Sync Toggle
+              ListTile(
+                leading: Icon(Icons.sync, color: Colors.blue),
+                title: Text('Auto Sync'),
+                subtitle: Text('Automatically backup to Google Drive daily'),
+                trailing: Switch(
+                  value: driveService.autoSyncEnabled,
+                  onChanged: driveService.toggleAutoSync,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+
+              const Divider(height: 1),
+
+              // Manual Backup
+              ListTile(
+                leading: Icon(Icons.backup, color: Colors.orange),
+                title: Text('Backup Now'),
+                subtitle: driveService.lastSyncTime != null
+                    ? Text('Last backup: ${_formatDateTime(driveService.lastSyncTime!)}')
+                    : Text('No backup yet'),
+                trailing: driveService.isLoading
+                    ? SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+                    : Icon(Icons.arrow_forward_ios),
+                onTap: driveService.isLoading ? null : () => _performBackup(driveService),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+
+              const Divider(height: 1),
+
+              // Restore Data
+              ListTile(
+                leading: Icon(Icons.restore, color: Colors.green),
+                title: Text('Restore Data'),
+                subtitle: Text('Restore all data from Google Drive backup'),
+                trailing: Icon(Icons.arrow_forward_ios),
+                onTap: driveService.isLoading ? null : () => _performRestore(driveService),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+
+              if (driveService.errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.red.withOpacity(0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.error_outline, color: Colors.red, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          driveService.errorMessage!,
+                          style: TextStyle(color: Colors.red[700]),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: driveService.clearError,
+                        icon: Icon(Icons.close, color: Colors.red, size: 20),
+                        padding: EdgeInsets.zero,
+                        constraints: BoxConstraints(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   Widget _buildNotificationSection() {
     return Consumer<NotificationService>(
@@ -425,7 +409,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : Icon(Icons.warning, color: Colors.orange),
               ),
               const SizedBox(height: 16),
-
               if (!notificationService.permissionGranted) ...[
                 Container(
                   padding: const EdgeInsets.all(16),
@@ -560,7 +543,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _isLoading = true;
     });
-
     try {
       final settings = {
         'ownerName': _ownerNameController.text.trim(),
@@ -571,7 +553,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       };
 
       await _storageService.writeSettings(settings);
-
       setState(() {
         _hasChanges = false;
       });
@@ -636,453 +617,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // Enhanced backup function
-  // Future<void> _performBackup(DriveService driveService) async {
-  //   final success = await driveService.backupToGoogleDrive();
-  //
-  //   if (mounted) {
-  //     ScaffoldMessenger.of(context).showSnackBar(
-  //       SnackBar(
-  //         content: Row(
-  //           children: [
-  //             Icon(
-  //               success ? Icons.check_circle : Icons.error,
-  //               color: Colors.white,
-  //             ),
-  //             const SizedBox(width: 8),
-  //             Text(success ? 'Backup completed successfully!' : 'Backup failed'),
-  //           ],
-  //         ),
-  //         backgroundColor: success ? Colors.green : Colors.red,
-  //       ),
-  //     );
-  //   }
-  // }
-
-  // Full restore function
-  Future<void> _performFullRestore(DriveService driveService) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Restore All Data'),
-        content: Text(
-          'This will replace all current data with your backup from Google Drive. Are you sure?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: Text('Restore All', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      final success = await driveService.restoreFromGoogleDrive();
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Icon(
-                  success ? Icons.check_circle : Icons.error,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 8),
-                Text(success
-                    ? 'Data restored successfully! Please restart the app.'
-                    : 'Restore failed'),
-              ],
-            ),
-            backgroundColor: success ? Colors.green : Colors.red,
-          ),
-        );
-
-        if (success) {
-          // Reload the app data
-          await _loadSettings();
-        }
-      }
-    }
-  }
-
-  // Selective restore dialog
-  void _showSelectiveRestoreDialog(DriveService driveService) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Selective Restore'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('Choose what data to restore from backup:'),
-            const SizedBox(height: 16),
-            ListTile(
-              leading: Icon(Icons.people, color: Colors.blue),
-              title: Text('Tenants'),
-              subtitle: Text('Restore tenant information'),
-              onTap: () async {
-                Navigator.pop(context);
-                await _performSelectiveRestore(driveService, 'tenants');
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.receipt, color: Colors.green),
-              title: Text('Bills'),
-              subtitle: Text('Restore billing data'),
-              onTap: () async {
-                Navigator.pop(context);
-                await _performSelectiveRestore(driveService, 'bills');
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.settings, color: Colors.orange),
-              title: Text('Settings'),
-              subtitle: Text('Restore app settings'),
-              onTap: () async {
-                Navigator.pop(context);
-                await _performSelectiveRestore(driveService, 'settings');
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Cancel'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Perform selective restore
-  Future<void> _performSelectiveRestore(DriveService driveService, String dataType) async {
-    final success = await driveService.restoreFromGoogleDrive();
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              Icon(
-                success ? Icons.check_circle : Icons.error,
-                color: Colors.white,
-              ),
-              const SizedBox(width: 8),
-              Text(success
-                  ? '$dataType restored successfully!'
-                  : 'Failed to restore $dataType'),
-            ],
-          ),
-          backgroundColor: success ? Colors.green : Colors.red,
-        ),
-      );
-
-      if (success && dataType == 'settings') {
-        await _loadSettings();
-      }
-    }
-  }
-
-  void _showHelpDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Help & Support'),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'TenantFlow Help',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              SizedBox(height: 12),
-              Text('• Add tenants to manage your properties'),
-              Text('• Generate monthly bills with electricity calculations'),
-              Text('• Track payments and send reminders'),
-              Text('• Backup your data to Google Drive'),
-              Text('• View comprehensive reports and analytics'),
-              SizedBox(height: 16),
-              Text(
-                'Need more help?',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              SizedBox(height: 8),
-              Text('Contact us at: support@tenantflow.com'),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showPrivacyDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Privacy Policy'),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Data Privacy',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              SizedBox(height: 12),
-              Text('• Your data is stored locally on your device'),
-              Text('• Backups are securely stored in your Google Drive'),
-              Text('• We do not collect or share personal information'),
-              Text('• Authentication is handled by Google'),
-              Text('• You have full control over your data'),
-              SizedBox(height: 16),
-              Text(
-                'Data Security',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              SizedBox(height: 8),
-              Text('• All data transmission is encrypted'),
-              Text('• Google Drive backups are protected by your Google account'),
-              Text('• No third-party analytics or tracking'),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Helper function to format datetime
-  // String _formatDateTime(String dateTimeStr) {
-  //   try {
-  //     final dateTime = DateTime.parse(dateTimeStr);
-  //     final now = DateTime.now();
-  //     final difference = now.difference(dateTime);
-  //
-  //     if (difference.inDays > 0) {
-  //       return '${difference.inDays} days ago';
-  //     } else if (difference.inHours > 0) {
-  //       return '${difference.inHours} hours ago';
-  //     } else if (difference.inMinutes > 0) {
-  //       return '${difference.inMinutes} minutes ago';
-  //     } else {
-  //       return 'Just now';
-  //     }
-  //   } catch (e) {
-  //     return 'Unknown';
-  //   }
-  // }
-
-  // Helper function to format file size
-  // String _formatFileSize(dynamic sizeStr) {
-  //   if (sizeStr == null) return 'Unknown size';
-  //
-  //   try {
-  //     final size = int.tryParse(sizeStr.toString()) ?? 0;
-  //     if (size < 1024) return '${size}B';
-  //     if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(1)}KB';
-  //     return '${(size / (1024 * 1024)).toStringAsFixed(1)}MB';
-  //   } catch (e) {
-  //     return 'Unknown size';
-  //   }
-  // }
-
-  @override
-  void dispose() {
-    _ownerNameController.dispose();
-    _ownerPhoneController.dispose();
-    _ownerUPIController.dispose();
-    _electricityRateController.dispose();
-    super.dispose();
-  }
-
-  Widget _buildBackupSyncSection() {
-    return Consumer<DriveService>(
-      builder: (context, driveService, child) {
-        return ClassyCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SectionHeader(
-                title: 'Backup & Sync',
-                icon: Icons.cloud_sync,
-                trailing: driveService.isConnected
-                    ? Icon(Icons.cloud_done, color: Colors.green)
-                    : Icon(Icons.cloud_off, color: Colors.red),
-              ),
-              const SizedBox(height: 16),
-
-              // Connection Status
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: driveService.isConnected
-                      ? Colors.green.withOpacity(0.1)
-                      : Colors.orange.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: driveService.isConnected
-                        ? Colors.green
-                        : Colors.orange,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      driveService.isConnected
-                          ? Icons.check_circle
-                          : Icons.warning,
-                      color: driveService.isConnected
-                          ? Colors.green
-                          : Colors.orange,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        driveService.isConnected
-                            ? 'Connected to Google Drive'
-                            : 'Not connected to Google Drive',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: driveService.isConnected
-                              ? Colors.green[700]
-                              : Colors.orange[700],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Auto Sync Toggle
-              ListTile(
-                leading: Icon(Icons.sync, color: Colors.blue),
-                title: Text('Auto Sync'),
-                subtitle: Text('Automatically backup to Google Drive daily'),
-                trailing: Switch(
-                  value: driveService.autoSyncEnabled,
-                  onChanged: driveService.toggleAutoSync,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-
-              const Divider(height: 1),
-
-              // Manual Backup
-              ListTile(
-                leading: Icon(Icons.backup, color: Colors.orange),
-                title: Text('Backup Now'),
-                subtitle: driveService.lastSyncTime != null
-                    ? Text('Last backup: ${_formatDateTime(driveService.lastSyncTime!)}')
-                    : Text('No backup yet'),
-                trailing: driveService.isLoading
-                    ? SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-                    : Icon(Icons.arrow_forward_ios),
-                onTap: driveService.isLoading ? null : () => _performBackup(driveService),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-
-              const Divider(height: 1),
-
-              // Restore from Backup
-              ListTile(
-                leading: Icon(Icons.restore, color: Colors.green),
-                title: Text('Restore Data'),
-                subtitle: Text('Restore data from Google Drive backup'),
-                trailing: Icon(Icons.arrow_forward_ios),
-                onTap: driveService.isLoading ? null : () => _performRestore(driveService),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-
-              const Divider(height: 1),
-
-              // Backup Info
-              ListTile(
-                leading: Icon(Icons.info_outline, color: Colors.purple),
-                title: Text('Backup Information'),
-                subtitle: Text('View backup details and status'),
-                trailing: Icon(Icons.arrow_forward_ios),
-                // onTap: () => _showBackupInfoDialog(driveService),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-
-              if (driveService.errorMessage != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.red.withOpacity(0.3)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.error_outline, color: Colors.red, size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          driveService.errorMessage!,
-                          style: TextStyle(color: Colors.red[700]),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: driveService.clearError,
-                        icon: Icon(Icons.close, color: Colors.red, size: 20),
-                        padding: EdgeInsets.zero,
-                        constraints: BoxConstraints(),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-// Helper methods for backup operations
   Future<void> _performBackup(DriveService driveService) async {
+    final confirmed = await _showConfirmationDialog(
+      'Backup Data',
+      'This will backup all your tenants, bills, and settings to Google Drive. Continue?',
+    );
+
+    if (!confirmed) return;
+
     _showLoadingDialog('Creating backup...');
 
     try {
@@ -1090,9 +632,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       Navigator.of(context).pop(); // Close loading dialog
 
       if (success) {
-        _showSuccessDialog('Backup completed successfully!');
+        _showSuccessDialog('Backup completed successfully! Your data is now safely stored on Google Drive.');
       } else {
-        _showErrorDialog('Backup failed. Please check your connection and try again.');
+        _showErrorDialog('Backup failed. Please check your internet connection and try again.');
       }
     } catch (e) {
       Navigator.of(context).pop(); // Close loading dialog
@@ -1101,10 +643,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _performRestore(DriveService driveService) async {
-    // Show confirmation dialog first
     final confirmed = await _showConfirmationDialog(
       'Restore Data',
-      'This will replace all current data with your backup from Google Drive. Are you sure?',
+      'This will replace all your current data with the backup from Google Drive. This action cannot be undone. Continue?',
     );
 
     if (!confirmed) return;
@@ -1116,85 +657,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       Navigator.of(context).pop(); // Close loading dialog
 
       if (success) {
-        _showSuccessDialog('Data restored successfully! Please restart the app to see changes.');
-        // Reload settings
-        await _loadSettings();
+        _showSuccessDialog('Data restored successfully! Please restart the app to see the restored data.');
       } else {
-        _showErrorDialog('Restore failed. Please check your connection and try again.');
+        _showErrorDialog('Restore failed. Please check if you have a backup on Google Drive.');
       }
     } catch (e) {
       Navigator.of(context).pop(); // Close loading dialog
       _showErrorDialog('Restore failed: ${e.toString()}');
     }
-  }
-
-  // void _showBackupInfoDialog(DriveService driveService) async {
-  //   _showLoadingDialog('Getting backup information...');
-  //
-  //   try {
-  //     final backupInfo = await driveService.getBackupInfo();
-  //     Navigator.of(context).pop(); // Close loading dialog
-  //
-  //     showDialog(
-  //       context: context,
-  //       builder: (context) => AlertDialog(
-  //         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-  //         title: Text('Backup Information'),
-  //         content: Column(
-  //           mainAxisSize: MainAxisSize.min,
-  //           crossAxisAlignment: CrossAxisAlignment.start,
-  //           children: [
-  //             if (backupInfo != null) ...[
-  //               _buildInfoRow('Backup Status', 'Available'),
-  //               _buildInfoRow('File Name', backupInfo['name'] ?? 'Unknown'),
-  //               _buildInfoRow('Size', _formatFileSize(backupInfo['size'])),
-  //               _buildInfoRow('Last Modified',
-  //                   _formatDateTime(backupInfo['modifiedTime'] ?? '')),
-  //               _buildInfoRow('Description', backupInfo['description'] ?? 'No description'),
-  //             ] else ...[
-  //               Row(
-  //                 children: [
-  //                   Icon(Icons.info_outline, color: Colors.orange),
-  //                   SizedBox(width: 8),
-  //                   Text('No backup found on Google Drive'),
-  //                 ],
-  //               ),
-  //             ],
-  //           ],
-  //         ),
-  //         actions: [
-  //           TextButton(
-  //             onPressed: () => Navigator.of(context).pop(),
-  //             child: Text('Close'),
-  //           ),
-  //         ],
-  //       ),
-  //     );
-  //   } catch (e) {
-  //     Navigator.of(context).pop(); // Close loading dialog
-  //     _showErrorDialog('Failed to get backup information: ${e.toString()}');
-  //   }
-  // }
-
-  Widget _buildInfoRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 100,
-            child: Text(
-              '$label:',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-          Expanded(
-            child: Text(value),
-          ),
-        ],
-      ),
-    );
   }
 
   void _showLoadingDialog(String message) {
@@ -1282,25 +752,101 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return result ?? false;
   }
 
-  String _formatDateTime(String? dateTimeStr) {
-    if (dateTimeStr == null || dateTimeStr.isEmpty) return 'Unknown';
+  void _showHelpDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Help & Support'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('TenantFlow - Property Management App', style: TextStyle(fontWeight: FontWeight.bold)),
+            SizedBox(height: 12),
+            Text('Features:'),
+            Text('• Manage tenant information'),
+            Text('• Generate and track bills'),
+            Text('• Automatic rent calculations'),
+            Text('• Payment tracking'),
+            Text('• Google Drive backup'),
+            Text('• Bill notifications'),
+            SizedBox(height: 12),
+            Text('For support, contact us at:', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text('support@tenantflow.com'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPrivacyDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Privacy Policy'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Data Collection:', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('We collect only the information necessary to provide our services: tenant information, billing data, and property details.'),
+              SizedBox(height: 12),
+              Text('Data Storage:', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('Your data is stored locally on your device and optionally backed up to your personal Google Drive account.'),
+              SizedBox(height: 12),
+              Text('Data Sharing:', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('We do not share, sell, or transfer your personal data to third parties.'),
+              SizedBox(height: 12),
+              Text('Security:', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('We implement appropriate security measures to protect your personal information.'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDateTime(String isoString) {
     try {
-      final dateTime = DateTime.parse(dateTimeStr);
-      return '${dateTime.day}/${dateTime.month}/${dateTime.year} ${dateTime.hour}:${dateTime.minute.toString().padLeft(2, '0')}';
+      final dateTime = DateTime.parse(isoString);
+      final now = DateTime.now();
+      final difference = now.difference(dateTime);
+
+      if (difference.inDays > 0) {
+        return '${difference.inDays} days ago';
+      } else if (difference.inHours > 0) {
+        return '${difference.inHours} hours ago';
+      } else if (difference.inMinutes > 0) {
+        return '${difference.inMinutes} minutes ago';
+      } else {
+        return 'Just now';
+      }
     } catch (e) {
-      return 'Invalid date';
+      return 'Unknown time';
     }
   }
 
-  String _formatFileSize(dynamic sizeStr) {
-    if (sizeStr == null) return 'Unknown size';
-    try {
-      final size = int.tryParse(sizeStr.toString()) ?? 0;
-      if (size < 1024) return '${size}B';
-      if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(1)}KB';
-      return '${(size / (1024 * 1024)).toStringAsFixed(1)}MB';
-    } catch (e) {
-      return 'Unknown size';
-    }
+  @override
+  void dispose() {
+    _ownerNameController.dispose();
+    _ownerPhoneController.dispose();
+    _ownerUPIController.dispose();
+    _electricityRateController.dispose();
+    super.dispose();
   }
 }

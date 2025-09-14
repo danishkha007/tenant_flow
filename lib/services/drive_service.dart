@@ -85,7 +85,7 @@ class DriveService extends ChangeNotifier {
   }
 
   // Initialize Drive API with proper authentication
-  Future<bool> _initializeDriveApi() async {
+  Future<bool> _initializeDriveApi({bool forceRefresh = false}) async {
     try {
       if (!_authService.isAuthenticated) {
         throw Exception('User not authenticated. Please sign in first.');
@@ -187,7 +187,7 @@ class DriveService extends ChangeNotifier {
     }
   }
 
-  // Backup all data to Google Drive
+  // Backup all data to Google Drive with improved error handling
   Future<bool> backupToGoogleDrive() async {
     try {
       _setLoading(true);
@@ -200,7 +200,7 @@ class DriveService extends ChangeNotifier {
         return false;
       }
 
-      // Initialize Drive API
+      // Initialize Drive API with retry logic
       if (_driveApi == null) {
         final initialized = await _initializeDriveApi();
         if (!initialized) {
@@ -236,11 +236,6 @@ class DriveService extends ChangeNotifier {
       // Check if backup file already exists
       final existingFile = await _findFileInFolder(BACKUP_FILE_NAME, folderId);
 
-      final fileMetadata = drive.File()
-        ..name = BACKUP_FILE_NAME
-        ..description = 'TenantFlow backup created on ${DateTime.now().toLocal().toString()}'
-        ..parents = [folderId];
-
       final media = drive.Media(
         Stream.fromIterable([jsonBytes]),
         jsonBytes.length,
@@ -248,17 +243,58 @@ class DriveService extends ChangeNotifier {
 
       if (existingFile != null) {
         print('Updating existing backup file: ${existingFile.id}');
-        await _driveApi!.files.update(
-          fileMetadata,
-          existingFile.id!,
-          uploadMedia: media,
-        );
+
+        // For updates, create file metadata WITHOUT parents field
+        final updateMetadata = drive.File()
+          ..name = BACKUP_FILE_NAME
+          ..description = 'TenantFlow backup updated on ${DateTime.now().toLocal().toString()}';
+
+        try {
+          await _driveApi!.files.update(
+            updateMetadata,
+            existingFile.id!,
+            uploadMedia: media,
+          );
+          print('Successfully updated existing backup file');
+        } catch (updateError) {
+          print('Update failed with error: $updateError');
+
+          // If update fails, try to handle auth issues
+          if (updateError.toString().contains('401') || updateError.toString().contains('403')) {
+            print('Auth error detected, reinitializing Drive API...');
+            final reinitialized = await _initializeDriveApi(forceRefresh: true);
+            if (reinitialized) {
+              // Retry the update with fresh auth
+              await _driveApi!.files.update(
+                updateMetadata,
+                existingFile.id!,
+                uploadMedia: drive.Media(
+                  Stream.fromIterable([jsonBytes]),
+                  jsonBytes.length,
+                ),
+              );
+              print('Update successful after auth refresh');
+            } else {
+              throw Exception('Failed to refresh authentication');
+            }
+          } else {
+            throw updateError;
+          }
+        }
       } else {
         print('Creating new backup file...');
+
+        // For new files, include parents field
+        final createMetadata = drive.File()
+          ..name = BACKUP_FILE_NAME
+          ..description = 'TenantFlow backup created on ${DateTime.now().toLocal().toString()}'
+          ..parents = [folderId];
+
         await _driveApi!.files.create(
-          fileMetadata,
+          createMetadata,
           uploadMedia: media,
         );
+        print('Successfully created new backup file');
       }
 
       _lastSyncTime = DateTime.now().toIso8601String();
@@ -266,7 +302,6 @@ class DriveService extends ChangeNotifier {
 
       print('Backup completed successfully at $_lastSyncTime');
       return true;
-
     } catch (e) {
       print('Backup error: $e');
       String errorMessage = _getDetailedErrorMessage(e.toString());
@@ -301,7 +336,6 @@ class DriveService extends ChangeNotifier {
       // Find backup file
       final folderId = await _getOrCreateAppFolder();
       drive.File? backupFile;
-
       if (folderId != null) {
         backupFile = await _findFileInFolder(BACKUP_FILE_NAME, folderId);
       }
@@ -326,7 +360,6 @@ class DriveService extends ChangeNotifier {
 
       final jsonString = utf8.decode(dataBytes);
       print('Downloaded backup data size: ${dataBytes.length} bytes');
-
       final backupData = jsonDecode(jsonString) as Map<String, dynamic>;
 
       // Validate backup data
@@ -352,7 +385,6 @@ class DriveService extends ChangeNotifier {
 
       print('Data restored successfully from Google Drive');
       return true;
-
     } catch (e) {
       print('Restore error: $e');
       _setError('Restore failed: ${e.toString()}');
@@ -405,7 +437,6 @@ class DriveService extends ChangeNotifier {
     if (_lastSyncTime != null) {
       final lastSync = DateTime.parse(_lastSyncTime!);
       final difference = DateTime.now().difference(lastSync);
-
       if (difference.inHours < 24) {
         return; // Too soon to sync again
       }
@@ -425,6 +456,8 @@ class DriveService extends ChangeNotifier {
       return 'Google Drive API not accessible. Check your internet connection.';
     } else if (error.contains('429')) {
       return 'Too many requests. Please try again later.';
+    } else if (error.contains('storage')) {
+      return 'Google Drive storage limit exceeded. Please free up space.';
     } else {
       return 'Backup failed: $error';
     }
