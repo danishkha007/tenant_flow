@@ -44,6 +44,7 @@ class StorageService {
     } catch (e) {
       print('Error reading settings: $e');
     }
+
     return {
       'electricityRate': 5.5,
       'ownerName': 'Property Owner',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/bill.dart';
 import '../services/storage_service.dart';
+import '../services/calculation_service.dart';
 
 class BillProvider with ChangeNotifier {
   List<Bill> _bills = [];
@@ -34,10 +35,21 @@ class BillProvider with ChangeNotifier {
       print('Generating bill for tenant: ${bill.tenantId}');
       print('Bill data: ${bill.toJson()}');
 
+      // Validate bill data using calculation service
+      bool isValid = CalculationService.validateBillData(
+        rentAmount: bill.rentAmount,
+        electricityAmount: bill.electricityAmount,
+        extraCharges: bill.extraCharges,
+        arrearAmount: bill.arrearAmount,
+      );
+
+      if (!isValid) {
+        throw Exception('Invalid bill data provided');
+      }
+
       _bills.add(bill);
       await _saveBills();
       notifyListeners();
-
       print('Bill generated successfully with ID: ${bill.id}');
     } catch (e) {
       print('Error generating bill: $e');
@@ -45,11 +57,13 @@ class BillProvider with ChangeNotifier {
     }
   }
 
-  Future<void> updateBillStatus(String billId, String status, {
-    DateTime? paymentDate,
-    double? paidAmount,
-    double? remainingAmount,
-  }) async {
+  Future<void> updateBillStatus(
+      String billId,
+      String status, {
+        DateTime? paymentDate,
+        double? paidAmount,
+        double? remainingAmount,
+      }) async {
     try {
       final index = _bills.indexWhere((b) => b.id == billId);
       if (index != -1) {
@@ -57,7 +71,10 @@ class BillProvider with ChangeNotifier {
 
         // Check if this payment covers arrear from previous bill
         if (paidAmount != null && bill.hasArrear && !bill.isArrearPaid) {
-          await _updatePreviousBillArrearStatus(bill.tenantId, paymentDate ?? DateTime.now());
+          await _updatePreviousBillArrearStatus(
+              bill.tenantId,
+              paymentDate ?? DateTime.now()
+          );
         }
 
         _bills[index] = Bill(
@@ -80,9 +97,9 @@ class BillProvider with ChangeNotifier {
               ? (paymentDate ?? DateTime.now())
               : bill.arrearPaidDate,
         );
+
         await _saveBills();
         notifyListeners();
-
         print('Bill status updated successfully');
       } else {
         print('Bill not found with ID: $billId');
@@ -98,7 +115,8 @@ class BillProvider with ChangeNotifier {
     try {
       // Find the previous bill with remaining amount for this tenant
       final previousBills = _bills
-          .where((b) => b.tenantId == tenantId &&
+          .where((b) =>
+      b.tenantId == tenantId &&
           b.remainingAmount != null &&
           b.remainingAmount! > 0 &&
           b.arrearPaidDate == null)
@@ -108,8 +126,8 @@ class BillProvider with ChangeNotifier {
         // Sort by date and get the most recent unpaid bill
         previousBills.sort((a, b) => b.generatedDate.compareTo(a.generatedDate));
         final previousBill = previousBills.first;
-
         final index = _bills.indexWhere((b) => b.id == previousBill.id);
+
         if (index != -1) {
           _bills[index] = Bill(
             id: previousBill.id,
@@ -167,8 +185,9 @@ class BillProvider with ChangeNotifier {
   List<Bill> getOverdueBills() {
     try {
       final now = DateTime.now();
-      return _bills.where((bill) =>
-      bill.status != 'paid' && bill.dueDate.isBefore(now)).toList();
+      return _bills
+          .where((bill) => bill.status != 'paid' && bill.dueDate.isBefore(now))
+          .toList();
     } catch (e) {
       print('Error getting overdue bills: $e');
       return [];
@@ -179,7 +198,8 @@ class BillProvider with ChangeNotifier {
   Bill? getPreviousBillWithArrear(String tenantId, DateTime currentBillDate) {
     try {
       final previousBills = _bills
-          .where((b) => b.tenantId == tenantId &&
+          .where((b) =>
+      b.tenantId == tenantId &&
           b.generatedDate.isBefore(currentBillDate) &&
           b.remainingAmount != null &&
           b.remainingAmount! > 0)
@@ -189,6 +209,7 @@ class BillProvider with ChangeNotifier {
         previousBills.sort((a, b) => b.generatedDate.compareTo(a.generatedDate));
         return previousBills.first;
       }
+
       return null;
     } catch (e) {
       print('Error getting previous bill with arrear: $e');
@@ -196,60 +217,40 @@ class BillProvider with ChangeNotifier {
     }
   }
 
+  // Delegate calculation methods to CalculationService
   double getTotalExtraCharges(List<ExtraCharge> charges) {
-    try {
-      if (charges.isEmpty) return 0.0;
-      return charges.fold(0.0, (sum, charge) => sum + (charge.amount ?? 0.0));
-    } catch (e) {
-      print('Error calculating total extra charges: $e');
-      return 0.0;
-    }
+    return CalculationService.getTotalExtraCharges(charges);
   }
 
-  // Helper method to safely calculate bill totals
   double calculateBillTotal({
     required double rentAmount,
     required double electricityAmount,
     required List<ExtraCharge> extraCharges,
     double pendingAmount = 0.0,
   }) {
-    try {
-      final extraTotal = getTotalExtraCharges(extraCharges);
-      final total = rentAmount + electricityAmount + extraTotal + pendingAmount;
-      print('Bill total calculation: rent=$rentAmount, electricity=$electricityAmount, extra=$extraTotal, pending=$pendingAmount, total=$total');
-      return total;
-    } catch (e) {
-      print('Error calculating bill total: $e');
-      return rentAmount; // Return at least the rent amount
-    }
+    return CalculationService.calculateBillTotal(
+      rentAmount: rentAmount,
+      electricityAmount: electricityAmount,
+      extraCharges: extraCharges,
+      pendingAmount: pendingAmount,
+    );
   }
 
-  // Debug method to check bill data
+  // Debug method to check bill data - delegate to service
   void debugBillData(Bill bill) {
-    try {
-      print('=== BILL DEBUG ===');
-      print('ID: ${bill.id}');
-      print('Tenant ID: ${bill.tenantId}');
-      print('Month: ${bill.billMonth}');
-      print('Rent: ₹${bill.rentAmount}');
-      print('Electricity: ₹${bill.electricityAmount}');
-      print('Extra Charges: ${bill.extraCharges.length} items');
-      for (int i = 0; i < bill.extraCharges.length; i++) {
-        final charge = bill.extraCharges[i];
-        print('  - ${charge.label}: ₹${charge.amount}');
-      }
-      if (bill.hasArrear) {
-        print('Arrear: ₹${bill.arrearAmount}');
-        print('Arrear Paid: ${bill.isArrearPaid ? 'Yes (${bill.arrearPaidDate})' : 'No'}');
-      }
-      print('Total: ₹${bill.totalAmount}');
-      print('Status: ${bill.status}');
-      if (bill.electricityReading != null) {
-        print('Electricity Reading: ${bill.electricityReading.toString()}');
-      }
-      print('================');
-    } catch (e) {
-      print('Error in debug: $e');
-    }
+    CalculationService.debugBillData(bill);
+  }
+
+  // Statistics methods using CalculationService
+  double getTotalRevenue() {
+    return CalculationService.calculateTotalRevenue(_bills);
+  }
+
+  double getTotalPendingAmount() {
+    return CalculationService.calculateTotalPendingAmount(_bills);
+  }
+
+  int getOverdueBillsCount() {
+    return CalculationService.getOverdueBillsCount(_bills);
   }
 }

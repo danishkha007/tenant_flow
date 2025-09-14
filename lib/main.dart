@@ -1,10 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:tenant_flow/services/notification_service.dart';
 import 'providers/tenant_provider.dart';
 import 'providers/bill_provider.dart';
 import 'screens/dashboard_screen.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:firebase_core/firebase_core.dart';
 
-void main() {
+import 'providers/tenant_provider.dart';
+import 'providers/bill_provider.dart';
+import 'services/auth_service.dart';
+import 'services/drive_service.dart';
+import 'screens/dashboard_screen.dart';
+import 'screens/login_screen.dart';
+
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  await NotificationService().initialize();
+
   runApp(MyApp());
 }
 
@@ -17,11 +38,31 @@ class MyApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (context) => TenantProvider()),
         ChangeNotifierProvider(create: (context) => BillProvider()),
+
+        // Authentication
+        ChangeNotifierProvider(create: (context) => AuthService()),
+
+        // Drive service (depends on AuthService)
+        ChangeNotifierProxyProvider<AuthService, DriveService>(
+          create: (context) => DriveService(
+            Provider.of<AuthService>(context, listen: false),
+          ),
+          update: (context, authService, driveService) =>
+          driveService ?? DriveService(authService),
+        ),
+
+        // Notification service (singleton)
+        ChangeNotifierProvider.value(value: NotificationService()),
       ],
-      child: MaterialApp(
-        title: 'TenantFlow',
-        theme: _buildTheme(),
-        home: DashboardScreen(),
+      child: Consumer<AuthService>(
+        builder: (context, authService, child) {
+          return MaterialApp(
+            title: 'TenantFlow',
+            theme: _buildTheme(),
+            home: AuthWrapper(),
+            debugShowCheckedModeBanner: false,
+          );
+        },
       ),
     );
   }
@@ -78,5 +119,198 @@ class MyApp extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+
+class AuthWrapper extends StatefulWidget {
+  @override
+  _AuthWrapperState createState() => _AuthWrapperState();
+}
+
+class _AuthWrapperState extends State<AuthWrapper> {
+  @override
+  void initState() {
+    super.initState();
+    _initializeServices();
+  }
+
+  Future<void> _initializeServices() async {
+    final authService = Provider.of<AuthService>(context, listen: false);
+
+    // If user is authenticated, initialize other services
+    if (authService.isAuthenticated) {
+      await _loadDataAndServices();
+    }
+  }
+
+  Future<void> _loadDataAndServices() async {
+    final tenantProvider = Provider.of<TenantProvider>(context, listen: false);
+    final billProvider = Provider.of<BillProvider>(context, listen: false);
+    final driveService = Provider.of<DriveService>(context, listen: false);
+    final notificationService = Provider.of<NotificationService>(context, listen: false);
+
+    try {
+      // Load local data first
+      await Future.wait([
+        tenantProvider.loadTenants(),
+        billProvider.loadBills(),
+      ]);
+
+      // Try to sync with Google Drive if available
+      await driveService.autoSync();
+
+      // Schedule notifications for overdue bills
+      final overdueBills = billProvider.getOverdueBills();
+      if (overdueBills.isNotEmpty) {
+        await notificationService.scheduleOverdueBillReminders(
+          overdueBills,
+          tenantProvider.tenants,
+        );
+      }
+
+      // Show revenue notification if significant revenue collected recently
+      _checkAndShowRevenueNotification(billProvider, notificationService);
+
+    } catch (e) {
+      print('Error loading data and services: $e');
+    }
+  }
+
+  void _checkAndShowRevenueNotification(
+      BillProvider billProvider,
+      NotificationService notificationService,
+      ) {
+    final recentPaidBills = billProvider.bills
+        .where((bill) =>
+    bill.status == 'paid' &&
+        bill.paymentDate != null &&
+        DateTime.now().difference(bill.paymentDate!).inDays <= 7)
+        .toList();
+
+    if (recentPaidBills.isNotEmpty) {
+      final weeklyRevenue = recentPaidBills.fold<double>(
+        0.0,
+            (sum, bill) => sum + (bill.paidAmount ?? bill.totalAmount),
+      );
+
+      if (weeklyRevenue > 0) {
+        notificationService.showRevenueUpdateNotification(
+          totalRevenue: weeklyRevenue,
+          period: 'this week',
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AuthService>(
+      builder: (context, authService, child) {
+        // Show loading screen while checking authentication
+        if (authService.isLoading) {
+          return Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text(
+                    'Loading...',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: Colors.grey[600],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        // Show appropriate screen based on authentication state
+        if (authService.isAuthenticated) {
+          return DashboardScreenWithLoader();
+        } else {
+          return LoginScreen();
+        }
+      },
+    );
+  }
+}
+
+class DashboardScreenWithLoader extends StatefulWidget {
+  @override
+  _DashboardScreenWithLoaderState createState() => _DashboardScreenWithLoaderState();
+}
+
+class _DashboardScreenWithLoaderState extends State<DashboardScreenWithLoader> {
+  bool _dataLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    await Future.delayed(Duration(milliseconds: 500)); // Small delay for UX
+
+    final tenantProvider = Provider.of<TenantProvider>(context, listen: false);
+    final billProvider = Provider.of<BillProvider>(context, listen: false);
+    final driveService = Provider.of<DriveService>(context, listen: false);
+
+    try {
+      // Load data
+      await Future.wait([
+        tenantProvider.loadTenants(),
+        billProvider.loadBills(),
+      ]);
+
+      // Auto sync with Drive
+      await driveService.autoSync();
+
+      setState(() {
+        _dataLoaded = true;
+      });
+    } catch (e) {
+      print('Error loading data: $e');
+      setState(() {
+        _dataLoaded = true; // Still show dashboard even if loading fails
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_dataLoaded) {
+      return Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.home_work_rounded,
+                size: 80,
+                color: Theme.of(context).primaryColor.withOpacity(0.5),
+              ),
+              SizedBox(height: 24),
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text(
+                'Loading your property data...',
+                style: TextStyle(
+                  fontSize: 16,
+                  color: Colors.grey[600],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return DashboardScreen();
   }
 }

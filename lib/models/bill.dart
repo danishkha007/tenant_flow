@@ -49,7 +49,8 @@ class Bill {
 
       ElectricityReading? reading;
       if (json['electricityReading'] != null) {
-        reading = ElectricityReading.fromJson(json['electricityReading'] as Map<String, dynamic>);
+        reading = ElectricityReading.fromJson(
+            json['electricityReading'] as Map<String, dynamic>);
       }
 
       return Bill(
@@ -81,7 +82,8 @@ class Bill {
     } catch (e) {
       print('Error parsing Bill from JSON: $e');
       return Bill(
-        id: json['id']?.toString() ?? DateTime.now().millisecondsSinceEpoch.toString(),
+        id: json['id']?.toString() ??
+            DateTime.now().millisecondsSinceEpoch.toString(),
         tenantId: json['tenantId']?.toString() ?? '',
         billMonth: json['billMonth']?.toString() ?? '',
         rentAmount: 0.0,
@@ -134,7 +136,8 @@ class Bill {
 
   // Helper method to get current bill amount (excluding arrear)
   double get currentBillAmount {
-    return rentAmount + electricityAmount +
+    return rentAmount +
+        electricityAmount +
         extraCharges.fold(0.0, (sum, charge) => sum + charge.amount);
   }
 
@@ -217,7 +220,8 @@ class ElectricityReading {
       return ElectricityReading(
         previousReading: previous,
         currentReading: current,
-        unitsConsumed: (json['unitsConsumed'] as num?)?.toDouble() ?? (current - previous),
+        unitsConsumed:
+        (json['unitsConsumed'] as num?)?.toDouble() ?? (current - previous),
         ratePerUnit: rate,
       );
     } catch (e) {

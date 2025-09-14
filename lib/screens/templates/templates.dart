@@ -1,5 +1,10 @@
-import 'dart:ui';
+// Export all template components
+export 'cards.dart';
+export 'info_components.dart';
+export 'buttons.dart';
 
+// Keep existing components for backward compatibility
+import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class GlassyContainer extends StatelessWidget {
@@ -34,12 +39,12 @@ class GlassyContainer extends StatelessWidget {
             boxShadow: boxShadow != null
                 ? [boxShadow!]
                 : [
-                    BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 14,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
+              const BoxShadow(
+                color: Colors.black12,
+                blurRadius: 14,
+                offset: Offset(0, 2),
+              ),
+            ],
           ),
           child: child,
         ),
@@ -74,23 +79,66 @@ class ItemContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: padding,
-      margin: EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: color,
-        border:
-            Border.all(width: borderWidth, color: borderColor.withOpacity(0.6)),
+        border: Border.all(
+          width: borderWidth,
+          color: borderColor.withOpacity(0.6),
+        ),
         borderRadius: BorderRadius.circular(borderRadius),
-        // boxShadow: boxShadow != null
-        //     ? [boxShadow!]
-        //     : [
-        //         const BoxShadow(
-        //           color: Colors.black12,
-        //           blurRadius: 1,
-        //           offset: Offset(0, 0),
-        //         ),
-        //       ],
+        boxShadow: boxShadow != null
+            ? [boxShadow!]
+            : [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: child,
     );
+  }
+}
+
+// Utility functions
+class TemplateUtils {
+  static Color getStatusColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'paid':
+        return Colors.green;
+      case 'pending':
+        return Colors.orange;
+      case 'overdue':
+        return Colors.red;
+      case 'partial':
+        return Colors.blue;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  static IconData getStatusIcon(String status) {
+    switch (status.toLowerCase()) {
+      case 'paid':
+        return Icons.check_circle;
+      case 'pending':
+        return Icons.schedule;
+      case 'overdue':
+        return Icons.warning;
+      case 'partial':
+        return Icons.incomplete_circle;
+      default:
+        return Icons.receipt;
+    }
+  }
+
+  static String formatDate(DateTime date) {
+    return '${date.day}/${date.month}/${date.year}';
+  }
+
+  static String formatCurrency(double amount) {
+    return '₹${amount.toStringAsFixed(0)}';
   }
 }
