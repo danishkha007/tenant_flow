@@ -20,7 +20,6 @@ class BillProvider with ChangeNotifier {
           return null;
         }
       }).where((bill) => bill != null).cast<Bill>().toList();
-
       print('Loaded ${_bills.length} bills successfully');
       notifyListeners();
     } catch (e) {
@@ -110,10 +109,10 @@ class BillProvider with ChangeNotifier {
     }
   }
 
-  // Update previous bill's arrear status when current bill is paid
+  // IMPROVED: Update previous bill's arrear status when current bill is paid
   Future<void> _updatePreviousBillArrearStatus(String tenantId, DateTime paidDate) async {
     try {
-      // Find the previous bill with remaining amount for this tenant
+      // Find ALL previous bills with remaining amount for this tenant
       final previousBills = _bills
           .where((b) =>
       b.tenantId == tenantId &&
@@ -123,30 +122,31 @@ class BillProvider with ChangeNotifier {
           .toList();
 
       if (previousBills.isNotEmpty) {
-        // Sort by date and get the most recent unpaid bill
-        previousBills.sort((a, b) => b.generatedDate.compareTo(a.generatedDate));
-        final previousBill = previousBills.first;
-        final index = _bills.indexWhere((b) => b.id == previousBill.id);
+        // Sort by date and update all unpaid bills
+        previousBills.sort((a, b) => a.generatedDate.compareTo(b.generatedDate));
 
-        if (index != -1) {
-          _bills[index] = Bill(
-            id: previousBill.id,
-            tenantId: previousBill.tenantId,
-            billMonth: previousBill.billMonth,
-            rentAmount: previousBill.rentAmount,
-            electricityAmount: previousBill.electricityAmount,
-            extraCharges: previousBill.extraCharges,
-            totalAmount: previousBill.totalAmount,
-            generatedDate: previousBill.generatedDate,
-            dueDate: previousBill.dueDate,
-            status: previousBill.status,
-            paymentDate: previousBill.paymentDate,
-            paidAmount: previousBill.paidAmount,
-            remainingAmount: 0.0, // Clear remaining amount
-            electricityReading: previousBill.electricityReading,
-            arrearAmount: previousBill.arrearAmount,
-            arrearPaidDate: paidDate, // Mark when arrear was paid
-          );
+        for (final previousBill in previousBills) {
+          final index = _bills.indexWhere((b) => b.id == previousBill.id);
+          if (index != -1) {
+            _bills[index] = Bill(
+              id: previousBill.id,
+              tenantId: previousBill.tenantId,
+              billMonth: previousBill.billMonth,
+              rentAmount: previousBill.rentAmount,
+              electricityAmount: previousBill.electricityAmount,
+              extraCharges: previousBill.extraCharges,
+              totalAmount: previousBill.totalAmount,
+              generatedDate: previousBill.generatedDate,
+              dueDate: previousBill.dueDate,
+              status: 'paid', // Mark as paid since arrear is now paid
+              paymentDate: previousBill.paymentDate,
+              paidAmount: previousBill.totalAmount, // Set full amount as paid
+              remainingAmount: 0.0, // Clear remaining amount
+              electricityReading: previousBill.electricityReading,
+              arrearAmount: previousBill.arrearAmount,
+              arrearPaidDate: paidDate, // Mark when arrear was paid
+            );
+          }
         }
       }
     } catch (e) {
@@ -186,7 +186,11 @@ class BillProvider with ChangeNotifier {
     try {
       final now = DateTime.now();
       return _bills
-          .where((bill) => bill.status != 'paid' && bill.dueDate.isBefore(now))
+          .where((bill) =>
+      bill.status != 'paid' &&
+          bill.dueDate.isBefore(now) &&
+          // IMPROVED: Don't show bills where arrear is already paid
+          !(bill.hasArrear && bill.isArrearPaid && bill.status == 'partial'))
           .toList();
     } catch (e) {
       print('Error getting overdue bills: $e');
@@ -194,7 +198,35 @@ class BillProvider with ChangeNotifier {
     }
   }
 
-  // Get previous bill with unpaid amount for arrear calculation
+  // IMPROVED: Get ALL pending amounts for a tenant (not just one previous bill)
+  double getTotalPendingAmountForTenant(String tenantId, DateTime currentBillDate) {
+    try {
+      final pendingBills = _bills
+          .where((b) =>
+      b.tenantId == tenantId &&
+          b.generatedDate.isBefore(currentBillDate) &&
+          (b.status == 'pending' ||
+              (b.status == 'partial' && b.remainingAmount != null && b.remainingAmount! > 0)))
+          .toList();
+
+      double totalPending = 0.0;
+      for (final bill in pendingBills) {
+        if (bill.status == 'pending') {
+          totalPending += bill.totalAmount;
+        } else if (bill.status == 'partial' && bill.remainingAmount != null) {
+          totalPending += bill.remainingAmount!;
+        }
+      }
+
+      print('Total pending amount for tenant $tenantId: ₹$totalPending');
+      return totalPending;
+    } catch (e) {
+      print('Error calculating total pending amount for tenant: $e');
+      return 0.0;
+    }
+  }
+
+  // Get previous bill with unpaid amount for arrear calculation (keep for backward compatibility)
   Bill? getPreviousBillWithArrear(String tenantId, DateTime currentBillDate) {
     try {
       final previousBills = _bills
@@ -209,7 +241,6 @@ class BillProvider with ChangeNotifier {
         previousBills.sort((a, b) => b.generatedDate.compareTo(a.generatedDate));
         return previousBills.first;
       }
-
       return null;
     } catch (e) {
       print('Error getting previous bill with arrear: $e');
@@ -241,16 +272,29 @@ class BillProvider with ChangeNotifier {
     CalculationService.debugBillData(bill);
   }
 
-  // Statistics methods using CalculationService
+  // IMPROVED: Statistics methods using CalculationService
   double getTotalRevenue() {
     return CalculationService.calculateTotalRevenue(_bills);
   }
 
   double getTotalPendingAmount() {
-    return CalculationService.calculateTotalPendingAmount(_bills);
+    // Only count bills that are truly pending (not where arrear is already paid)
+    final pendingBills = _bills.where((bill) =>
+    (bill.status == 'pending') ||
+        (bill.status == 'partial' && bill.remainingAmount != null && bill.remainingAmount! > 0 && !bill.isArrearPaid)
+    ).toList();
+
+    return pendingBills.fold(0.0, (sum, bill) {
+      if (bill.status == 'pending') {
+        return sum + bill.totalAmount;
+      } else if (bill.status == 'partial' && bill.remainingAmount != null) {
+        return sum + bill.remainingAmount!;
+      }
+      return sum;
+    });
   }
 
   int getOverdueBillsCount() {
-    return CalculationService.getOverdueBillsCount(_bills);
+    return getOverdueBills().length;
   }
 }

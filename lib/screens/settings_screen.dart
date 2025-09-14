@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter/services.dart'; // Added for SystemNavigator.pop()
 import '../services/storage_service.dart';
 import '../services/auth_service.dart';
 import '../services/drive_service.dart';
@@ -346,13 +347,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
               const Divider(height: 1),
 
-              // Restore Data
+              // Full Restore
               ListTile(
                 leading: Icon(Icons.restore, color: Colors.green),
-                title: Text('Restore Data'),
+                title: Text('Restore All Data'),
                 subtitle: Text('Restore all data from Google Drive backup'),
                 trailing: Icon(Icons.arrow_forward_ios),
-                onTap: driveService.isLoading ? null : () => _performRestore(driveService),
+                onTap: driveService.isLoading ? null : () => _performFullRestore(driveService),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -551,12 +552,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'electricityRate': double.parse(_electricityRateController.text),
         'lastUpdated': DateTime.now().toIso8601String(),
       };
-
       await _storageService.writeSettings(settings);
       setState(() {
         _hasChanges = false;
       });
-
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Row(
@@ -617,125 +616,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // Enhanced backup function
   Future<void> _performBackup(DriveService driveService) async {
-    final confirmed = await _showConfirmationDialog(
-      'Backup Data',
-      'This will backup all your tenants, bills, and settings to Google Drive. Continue?',
-    );
+    final success = await driveService.backupToGoogleDrive();
 
-    if (!confirmed) return;
-
-    _showLoadingDialog('Creating backup...');
-
-    try {
-      final success = await driveService.backupToGoogleDrive();
-      Navigator.of(context).pop(); // Close loading dialog
-
-      if (success) {
-        _showSuccessDialog('Backup completed successfully! Your data is now safely stored on Google Drive.');
-      } else {
-        _showErrorDialog('Backup failed. Please check your internet connection and try again.');
-      }
-    } catch (e) {
-      Navigator.of(context).pop(); // Close loading dialog
-      _showErrorDialog('Backup failed: ${e.toString()}');
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Icon(
+                success ? Icons.check_circle : Icons.error,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 8),
+              Text(success ? 'Backup completed successfully!' : 'Backup failed'),
+            ],
+          ),
+          backgroundColor: success ? Colors.green : Colors.red,
+        ),
+      );
     }
   }
 
-  Future<void> _performRestore(DriveService driveService) async {
-    final confirmed = await _showConfirmationDialog(
-      'Restore Data',
-      'This will replace all your current data with the backup from Google Drive. This action cannot be undone. Continue?',
-    );
-
-    if (!confirmed) return;
-
-    _showLoadingDialog('Restoring data...');
-
-    try {
-      final success = await driveService.restoreFromGoogleDrive();
-      Navigator.of(context).pop(); // Close loading dialog
-
-      if (success) {
-        _showSuccessDialog('Data restored successfully! Please restart the app to see the restored data.');
-      } else {
-        _showErrorDialog('Restore failed. Please check if you have a backup on Google Drive.');
-      }
-    } catch (e) {
-      Navigator.of(context).pop(); // Close loading dialog
-      _showErrorDialog('Restore failed: ${e.toString()}');
-    }
-  }
-
-  void _showLoadingDialog(String message) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        content: Row(
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 16),
-            Expanded(child: Text(message)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showSuccessDialog(String message) {
-    showDialog(
+  // Full restore function with restart dialog
+  Future<void> _performFullRestore(DriveService driveService) async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(Icons.check_circle, color: Colors.green),
-            SizedBox(width: 8),
-            Text('Success'),
-          ],
+        title: Text('Restore All Data'),
+        content: Text(
+          'This will replace all current data with your backup from Google Drive. Are you sure?',
         ),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showErrorDialog(String message) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(Icons.error, color: Colors.red),
-            SizedBox(width: 8),
-            Text('Error'),
-          ],
-        ),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<bool> _showConfirmationDialog(String title, String content) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(title),
-        content: Text(content),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -743,13 +656,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
-            child: Text('Confirm', style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: Text('Restore All', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
-    return result ?? false;
+
+    if (confirmed == true) {
+      final success = await driveService.restoreFromGoogleDrive();
+      if (mounted) {
+        if (success) {
+          // Show restart dialog and close app
+          _showRestartDialog();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  Icon(Icons.error, color: Colors.white),
+                  const SizedBox(width: 8),
+                  Text('Restore failed'),
+                ],
+              ),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  // New method to show restart dialog and close app
+  void _showRestartDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false, // User must tap OK
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            Icon(Icons.check_circle, color: Colors.green),
+            SizedBox(width: 8),
+            Text('Restore Successful'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Your data has been restored successfully!',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+            SizedBox(height: 12),
+            Text(
+              'The app needs to restart to apply the restored data. Click OK to close the app, then reopen it manually.',
+              style: TextStyle(color: Colors.grey[600]),
+            ),
+          ],
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              // Close the dialog first
+              Navigator.of(context).pop();
+              // Then close the app
+              SystemNavigator.pop();
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+            child: Text('OK', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showHelpDialog() {
@@ -758,27 +738,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text('Help & Support'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('TenantFlow - Property Management App', style: TextStyle(fontWeight: FontWeight.bold)),
-            SizedBox(height: 12),
-            Text('Features:'),
-            Text('• Manage tenant information'),
-            Text('• Generate and track bills'),
-            Text('• Automatic rent calculations'),
-            Text('• Payment tracking'),
-            Text('• Google Drive backup'),
-            Text('• Bill notifications'),
-            SizedBox(height: 12),
-            Text('For support, contact us at:', style: TextStyle(fontWeight: FontWeight.bold)),
-            Text('support@tenantflow.com'),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'TenantFlow Help',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              SizedBox(height: 12),
+              Text('• Add tenants to manage your properties'),
+              Text('• Generate monthly bills with electricity calculations'),
+              Text('• Track payments and send reminders'),
+              Text('• Backup your data to Google Drive'),
+              Text('• View comprehensive reports and analytics'),
+              SizedBox(height: 16),
+              Text(
+                'Need more help?',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              SizedBox(height: 8),
+              Text('Contact us at: support@tenantflow.com'),
+            ],
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.pop(context),
             child: Text('Close'),
           ),
         ],
@@ -794,26 +781,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: Text('Privacy Policy'),
         content: SingleChildScrollView(
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Data Collection:', style: TextStyle(fontWeight: FontWeight.bold)),
-              Text('We collect only the information necessary to provide our services: tenant information, billing data, and property details.'),
+              Text(
+                'Data Privacy',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
               SizedBox(height: 12),
-              Text('Data Storage:', style: TextStyle(fontWeight: FontWeight.bold)),
-              Text('Your data is stored locally on your device and optionally backed up to your personal Google Drive account.'),
-              SizedBox(height: 12),
-              Text('Data Sharing:', style: TextStyle(fontWeight: FontWeight.bold)),
-              Text('We do not share, sell, or transfer your personal data to third parties.'),
-              SizedBox(height: 12),
-              Text('Security:', style: TextStyle(fontWeight: FontWeight.bold)),
-              Text('We implement appropriate security measures to protect your personal information.'),
+              Text('• Your data is stored locally on your device'),
+              Text('• Backups are securely stored in your Google Drive'),
+              Text('• We do not collect or share personal information'),
+              Text('• Authentication is handled by Google'),
+              Text('• You have full control over your data'),
+              SizedBox(height: 16),
+              Text(
+                'Data Security',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              SizedBox(height: 8),
+              Text('• All data transmission is encrypted'),
+              Text('• Google Drive backups are protected by your Google account'),
+              Text('• No third-party analytics or tracking'),
             ],
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.pop(context),
             child: Text('Close'),
           ),
         ],
@@ -821,9 +816,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  String _formatDateTime(String isoString) {
+  // Helper function to format datetime
+  String _formatDateTime(String dateTimeStr) {
     try {
-      final dateTime = DateTime.parse(isoString);
+      final dateTime = DateTime.parse(dateTimeStr);
       final now = DateTime.now();
       final difference = now.difference(dateTime);
 
@@ -837,7 +833,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return 'Just now';
       }
     } catch (e) {
-      return 'Unknown time';
+      return 'Unknown';
     }
   }
 

@@ -16,11 +16,9 @@ class GenerateBillsScreen extends StatefulWidget {
 class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
   final _formKey = GlobalKey<FormState>();
   final StorageService _storageService = StorageService();
-
   Map<String, TextEditingController> _previousReadingControllers = {};
   Map<String, TextEditingController> _currentReadingControllers = {};
   Map<String, List<Map<String, TextEditingController>>> _extraCharges = {};
-
   double _electricityRate = 5.5;
   bool _isLoading = false;
 
@@ -72,6 +70,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
           }
 
           _initializeControllers(tenantProvider.tenants);
+
           return Form(
             key: _formKey,
             child: Column(
@@ -171,8 +170,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
     for (final tenant in tenants) {
       if (!_previousReadingControllers.containsKey(tenant.id)) {
         _previousReadingControllers[tenant.id] = TextEditingController(
-            text: tenant.lastElectricityReading?.toString() ?? '0'
-        );
+            text: tenant.lastElectricityReading?.toString() ?? '0');
         _currentReadingControllers[tenant.id] = TextEditingController();
         _extraCharges[tenant.id] = [];
       }
@@ -301,7 +299,8 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     ),
                     keyboardType: TextInputType.number,
                     validator: (value) {
@@ -347,7 +346,8 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     ),
                     keyboardType: TextInputType.number,
                     validator: (value) {
@@ -358,7 +358,10 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
                       String? prevText = _previousReadingControllers[tenant.id]?.text;
                       if (prevText != null && prevText.isNotEmpty) {
                         double previous = double.tryParse(prevText) ?? 0;
-                        if (current < previous) return 'Must be ≥ previous';
+                        // IMPROVED: Validation to ensure current reading >= previous reading
+                        if (current < previous) {
+                          return 'Current reading must be ≥ previous reading';
+                        }
                       }
                       return null;
                     },
@@ -542,13 +545,19 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
   Widget _buildTotalPreview(Tenant tenant) {
     final electricityAmount = _calculateElectricityAmount(tenant.id);
     final extraAmount = _calculateExtraChargesTotal(tenant.id);
-    final pendingAmount = tenant.pendingAmount ?? 0;
+
+    // IMPROVED: Get ALL pending amounts for this tenant
+    final billProvider = Provider.of<BillProvider>(context, listen: false);
+    final totalPendingAmount = billProvider.getTotalPendingAmountForTenant(
+        tenant.id,
+        DateTime.now()
+    );
 
     return CalculationPreview(
       rentAmount: tenant.currentRent,
       electricityAmount: electricityAmount,
       extraAmount: extraAmount,
-      pendingAmount: pendingAmount,
+      pendingAmount: totalPendingAmount, // Use total pending instead of single arrear
     );
   }
 
@@ -618,23 +627,42 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
       return;
     }
 
+    // IMPROVED: Additional validation for electricity readings
+    final tenantProvider = Provider.of<TenantProvider>(context, listen: false);
+    for (final tenant in tenantProvider.tenants) {
+      final previousReading = _getPreviousReading(tenant.id);
+      final currentReading = _getCurrentReading(tenant.id);
+
+      if (currentReading < previousReading) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: Current reading for ${tenant.name} (${currentReading}) cannot be less than previous reading (${previousReading})'),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 4),
+          ),
+        );
+        return;
+      }
+    }
+
     setState(() {
       _isLoading = true;
     });
 
     try {
       final billProvider = Provider.of<BillProvider>(context, listen: false);
-      final tenantProvider = Provider.of<TenantProvider>(context, listen: false);
       int billsGenerated = 0;
 
       for (final tenant in tenantProvider.tenants) {
         try {
           final previousReading = _getPreviousReading(tenant.id);
           final currentReading = _getCurrentReading(tenant.id);
+
           final unitsConsumed = CalculationService.calculateUnitsConsumed(
             previousReading,
             currentReading,
           );
+
           final electricityAmount = CalculationService.calculateElectricityAmount(
             unitsConsumed,
             _electricityRate,
@@ -643,7 +671,6 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
           // Process extra charges
           final extraCharges = <ExtraCharge>[];
           final chargesList = _extraCharges[tenant.id] ?? [];
-
           for (final chargeMap in chargesList) {
             try {
               final label = chargeMap['label']?.text?.trim() ?? '';
@@ -663,18 +690,17 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
             }
           }
 
-          // Check for previous arrear
-          final previousBill = billProvider.getPreviousBillWithArrear(
+          // IMPROVED: Get ALL pending amounts for this tenant
+          final totalPendingAmount = billProvider.getTotalPendingAmountForTenant(
             tenant.id,
             DateTime.now(),
           );
-          final arrearAmount = previousBill?.remainingAmount ?? 0.0;
 
           final totalAmount = CalculationService.calculateBillTotal(
             rentAmount: tenant.currentRent,
             electricityAmount: electricityAmount,
             extraCharges: extraCharges,
-            arrearAmount: arrearAmount,
+            arrearAmount: totalPendingAmount, // Use total pending amount
           );
 
           final electricityReading = ElectricityReading(
@@ -696,7 +722,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
             dueDate: CalculationService.generateDueDate(),
             status: 'pending',
             electricityReading: electricityReading,
-            arrearAmount: arrearAmount > 0 ? arrearAmount : null,
+            arrearAmount: totalPendingAmount > 0 ? totalPendingAmount : null,
           );
 
           await billProvider.generateBill(bill);
@@ -714,7 +740,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
             currentRent: tenant.currentRent,
             status: tenant.status,
             lastElectricityReading: currentReading,
-            pendingAmount: 0.0,
+            pendingAmount: 0.0, // Clear pending amount since it's now in the new bill
           );
 
           await tenantProvider.updateTenant(updatedTenant);
@@ -760,8 +786,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
       _currentReadingControllers.values.forEach((c) => c.dispose());
       _extraCharges.values.forEach((chargesList) {
         chargesList.forEach((chargeMap) {
-          chargeMap['label']?.dispose();
-          chargeMap['amount']?.dispose();
+          chargeMap.values.forEach((controller) => controller.dispose());
         });
       });
     } catch (e) {

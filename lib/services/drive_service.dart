@@ -34,7 +34,7 @@ class DriveService extends ChangeNotifier {
   bool _isLoading = false;
   String? _lastSyncTime;
   String? _errorMessage;
-  bool _autoSyncEnabled = true;
+  bool _autoSyncEnabled = false;
 
   // Constants
   static const String BACKUP_FILE_NAME = 'TenantFlow_Backup.json';
@@ -66,7 +66,7 @@ class DriveService extends ChangeNotifier {
     try {
       final settings = await _storageService.readSettings();
       _lastSyncTime = settings['lastSyncTime'];
-      _autoSyncEnabled = settings['autoSyncEnabled'] ?? true;
+      _autoSyncEnabled = settings['autoSyncEnabled'] ?? false;
       notifyListeners();
     } catch (e) {
       print('Error loading drive settings: $e');

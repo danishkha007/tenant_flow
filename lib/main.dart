@@ -6,15 +6,9 @@ import 'providers/bill_provider.dart';
 import 'screens/dashboard_screen.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:firebase_core/firebase_core.dart';
 
-import 'providers/tenant_provider.dart';
-import 'providers/bill_provider.dart';
 import 'services/auth_service.dart';
 import 'services/drive_service.dart';
-import 'screens/dashboard_screen.dart';
 import 'screens/login_screen.dart';
 
 
@@ -158,7 +152,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
       ]);
 
       // Try to sync with Google Drive if available
-      await driveService.autoSync();
+      // await driveService.autoSync();
 
       // Schedule notifications for overdue bills
       final overdueBills = billProvider.getOverdueBills();

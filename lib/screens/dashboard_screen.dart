@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'dart:async';
 import 'dart:ui';
 import 'dart:math' as math;
 
 import '../providers/tenant_provider.dart';
 import '../providers/bill_provider.dart';
+
 import '../models/bill.dart';
 import '../models/tenant.dart';
+
 import '../services/notification_service.dart';
 import '../services/storage_service.dart';
 import '../services/auth_service.dart';
+
 import 'bill_detail_screen.dart';
 import 'tenants_screen.dart';
 import 'bills_screen.dart';
@@ -23,8 +27,7 @@ class DashboardScreen extends StatefulWidget {
   _DashboardScreenState createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen>
-    with TickerProviderStateMixin {
+class _DashboardScreenState extends State<DashboardScreen> with TickerProviderStateMixin {
   int _currentIndex = 0;
   late final List<Widget> _screens;
 
@@ -88,7 +91,8 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
   void initState() {
     super.initState();
     _billFilter = filterValues[0];
-    _tabController = TabController(length: filterLabels.length, vsync: this, initialIndex: 0);
+    _tabController = TabController(
+        length: filterLabels.length, vsync: this, initialIndex: 0);
     _tabController.addListener(() {
       setState(() {
         _billFilter = filterValues[_tabController.index];
@@ -137,13 +141,15 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
   void _checkAndSendOverdueNotifications() {
     final billProvider = Provider.of<BillProvider>(context, listen: false);
     final tenantProvider = Provider.of<TenantProvider>(context, listen: false);
-    final notificationService = Provider.of<NotificationService>(context, listen: false);
+    final notificationService =
+        Provider.of<NotificationService>(context, listen: false);
 
     final overdueBills = billProvider.getOverdueBills();
 
     for (final bill in overdueBills) {
       try {
-        final tenant = tenantProvider.tenants.firstWhere((t) => t.id == bill.tenantId);
+        final tenant =
+            tenantProvider.tenants.firstWhere((t) => t.id == bill.tenantId);
         notificationService.showBillReminderNotification(
           bill: bill,
           tenant: tenant,
@@ -161,21 +167,24 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
       vsync: this,
     );
     _floatingAnimation = Tween(begin: -20.0, end: 20.0).animate(
-      CurvedAnimation(parent: _floatingAnimationController, curve: Curves.easeInOut),
+      CurvedAnimation(
+          parent: _floatingAnimationController, curve: Curves.easeInOut),
     );
 
     _rotationAnimationController = AnimationController(
       duration: Duration(seconds: 8),
       vsync: this,
     );
-    _rotationAnimation = Tween(begin: 0.0, end: 2 * math.pi).animate(_rotationAnimationController);
+    _rotationAnimation = Tween(begin: 0.0, end: 2 * math.pi)
+        .animate(_rotationAnimationController);
 
     _scaleAnimationController = AnimationController(
       duration: Duration(seconds: 3),
       vsync: this,
     );
     _scaleAnimation = Tween(begin: 0.8, end: 1.4).animate(
-      CurvedAnimation(parent: _scaleAnimationController, curve: Curves.easeInOut),
+      CurvedAnimation(
+          parent: _scaleAnimationController, curve: Curves.easeInOut),
     );
 
     _pulseAnimationController = AnimationController(
@@ -183,27 +192,31 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
       vsync: this,
     );
     _pulseAnimation = Tween(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _pulseAnimationController, curve: Curves.easeInOut),
+      CurvedAnimation(
+          parent: _pulseAnimationController, curve: Curves.easeInOut),
     );
 
     _waveAnimationController = AnimationController(
       duration: Duration(seconds: 6),
       vsync: this,
     );
-    _waveAnimation = Tween(begin: 0.0, end: 2 * math.pi).animate(_waveAnimationController);
+    _waveAnimation =
+        Tween(begin: 0.0, end: 2 * math.pi).animate(_waveAnimationController);
 
     _particleAnimationController = AnimationController(
       duration: Duration(seconds: 5),
       vsync: this,
     );
-    _particleAnimation = Tween(begin: 0.0, end: 1.0).animate(_particleAnimationController);
+    _particleAnimation =
+        Tween(begin: 0.0, end: 1.0).animate(_particleAnimationController);
 
     _slideAnimationController = AnimationController(
       duration: Duration(milliseconds: 1200),
       vsync: this,
     );
     _slideAnimation = Tween(begin: Offset(0, 0.5), end: Offset.zero).animate(
-      CurvedAnimation(parent: _slideAnimationController, curve: Curves.elasticOut),
+      CurvedAnimation(
+          parent: _slideAnimationController, curve: Curves.elasticOut),
     );
 
     // Start all animations
@@ -279,7 +292,8 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
                   child: Material(
                     child: Container(
                       margin: EdgeInsets.only(top: 35),
-                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 16, vertical: 0),
                       child: Column(
                         children: [
                           Text(
@@ -301,7 +315,8 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
               // Bills List
               SliverPadding(
                 padding: EdgeInsets.symmetric(horizontal: 20),
-                sliver: _buildBillsSliverList(billProvider, tenantProvider, stats),
+                sliver:
+                    _buildBillsSliverList(billProvider, tenantProvider, stats),
               ),
             ],
           ),
@@ -441,7 +456,8 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
                                     onPressed: () {
                                       Navigator.of(context).push(
                                         MaterialPageRoute(
-                                          builder: (context) => NotificationScreen(),
+                                          builder: (context) =>
+                                              NotificationScreen(),
                                         ),
                                       );
                                     },
@@ -464,7 +480,8 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
                                       child: Text(
                                         notificationService.unreadCount > 99
                                             ? '99+'
-                                            : notificationService.unreadCount.toString(),
+                                            : notificationService.unreadCount
+                                                .toString(),
                                         style: TextStyle(
                                           color: Colors.white,
                                           fontSize: 12,
@@ -519,25 +536,30 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
                                     value: 'logout',
                                     child: Row(
                                       children: [
-                                        Icon(Icons.logout, size: 18, color: Colors.red),
+                                        Icon(Icons.logout,
+                                            size: 18, color: Colors.red),
                                         SizedBox(width: 8),
-                                        Text('Logout', style: TextStyle(color: Colors.red)),
+                                        Text('Logout',
+                                            style:
+                                                TextStyle(color: Colors.red)),
                                       ],
                                     ),
                                   ),
                                 ],
                                 child: CircleAvatar(
                                   radius: 20,
-                                  backgroundColor: Colors.white.withOpacity(0.2),
-                                  backgroundImage: authService.userPhotoUrl != null
+                                  backgroundColor:
+                                      Colors.white.withOpacity(0.2),
+                                  backgroundImage: authService.userPhotoUrl !=
+                                          null
                                       ? NetworkImage(authService.userPhotoUrl!)
                                       : null,
                                   child: authService.userPhotoUrl == null
                                       ? Icon(
-                                    Icons.person,
-                                    color: Colors.white,
-                                    size: 24,
-                                  )
+                                          Icons.person,
+                                          color: Colors.white,
+                                          size: 24,
+                                        )
                                       : null,
                                 ),
                               ),
@@ -677,26 +699,96 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
   }
 
   // Keep all existing helper methods unchanged
+  // Map<String, dynamic> _calculateStats(TenantProvider tenantProvider, BillProvider billProvider) {
+  //   final totalTenants = tenantProvider.tenants.length;
+  //   final allBills = billProvider.bills;
+  //   final overdueBills = billProvider.getOverdueBills();
+  //   final paidBills = allBills.where((bill) => bill.status == 'paid').toList();
+  //   final pendingBills = allBills.where((bill) => bill.status == 'pending').toList();
+  //   final partialBills = allBills.where((bill) => bill.status == 'partial').toList();
+  //   final totalRevenue = paidBills.fold(0.0, (double sum, bill) => sum + (bill.paidAmount ?? bill.totalAmount));
+  //   final pendingAmount = pendingBills.fold(0.0, (double sum, bill) => sum + bill.totalAmount)
+  //       + partialBills.fold(0.0, (sum, bill) => sum + (bill.remainingAmount ?? 0));
+  //   final onTimeBills = allBills.where((bill) =>
+  //   bill.status == 'paid' && bill.paymentDate != null
+  //       && bill.paymentDate!.isBefore(bill.dueDate.add(Duration(days: 1)))
+  //   ).toList();
+  //
+  //   return {
+  //     'totalTenants': totalTenants,
+  //     'overdueBills': overdueBills.length,
+  //     'pendingBills': pendingBills.length + partialBills.length,
+  //     'paidOnTime': onTimeBills.length,
+  //     'totalRevenue': totalRevenue,
+  //     'pendingAmount': pendingAmount,
+  //     'allBills': allBills,
+  //     'paidBills': paidBills,
+  //     'overdueBillsList': overdueBills,
+  //   };
+  // }
+
   Map<String, dynamic> _calculateStats(
       TenantProvider tenantProvider, BillProvider billProvider) {
     final totalTenants = tenantProvider.tenants.length;
     final allBills = billProvider.bills;
-    final overdueBills = billProvider.getOverdueBills();
+
+    // IMPROVED: Filter overdue bills more accurately
+    final overdueBills = allBills.where((bill) {
+      final now = DateTime.now();
+      final isOverdue = bill.dueDate.isBefore(now) && bill.status != 'paid';
+
+      // Don't count bills where arrear is paid even if bill status is partial
+      final isArrearPaidPartial =
+          bill.status == 'partial' && bill.hasArrear && bill.isArrearPaid;
+
+      return isOverdue && !isArrearPaidPartial;
+    }).toList();
+
     final paidBills = allBills.where((bill) => bill.status == 'paid').toList();
-    final pendingBills = allBills.where((bill) => bill.status == 'pending').toList();
-    final partialBills = allBills.where((bill) => bill.status == 'partial').toList();
-    final totalRevenue = paidBills.fold(0.0, (double sum, bill) => sum + (bill.paidAmount ?? bill.totalAmount));
-    final pendingAmount = pendingBills.fold(0.0, (double sum, bill) => sum + bill.totalAmount)
-        + partialBills.fold(0.0, (sum, bill) => sum + (bill.remainingAmount ?? 0));
-    final onTimeBills = allBills.where((bill) =>
-    bill.status == 'paid' && bill.paymentDate != null
-        && bill.paymentDate!.isBefore(bill.dueDate.add(Duration(days: 1)))
-    ).toList();
+
+    // IMPROVED: Pending bills calculation
+    final pendingBills = allBills.where((bill) {
+      if (bill.status == 'pending') return true;
+
+      // For partial bills, only count if there's truly remaining amount and arrear is not paid
+      if (bill.status == 'partial') {
+        return bill.remainingAmount != null &&
+            bill.remainingAmount! > 0 &&
+            !(bill.hasArrear && bill.isArrearPaid);
+      }
+
+      return false;
+    }).toList();
+
+    // IMPROVED: Revenue calculation
+    final totalRevenue = paidBills.fold(
+        0.0, (double sum, bill) => sum + (bill.paidAmount ?? bill.totalAmount));
+
+    // IMPROVED: Pending amount calculation
+    final pendingAmount = pendingBills.fold(0.0, (double sum, bill) {
+      if (bill.status == 'pending') {
+        return sum + bill.totalAmount;
+      } else if (bill.status == 'partial' && bill.remainingAmount != null) {
+        // Only add remaining amount if arrear is not already paid
+        if (!(bill.hasArrear && bill.isArrearPaid)) {
+          return sum + bill.remainingAmount!;
+        }
+      }
+      return sum;
+    });
+
+    // IMPROVED: On-time payments calculation
+    final onTimeBills = allBills
+        .where((bill) =>
+            bill.status == 'paid' &&
+            bill.paymentDate != null &&
+            bill.paymentDate!.isBefore(bill.dueDate.add(Duration(days: 1))))
+        .toList();
 
     return {
       'totalTenants': totalTenants,
       'overdueBills': overdueBills.length,
-      'pendingBills': pendingBills.length + partialBills.length,
+      'pendingBills': pendingBills.length,
       'paidOnTime': onTimeBills.length,
       'totalRevenue': totalRevenue,
       'pendingAmount': pendingAmount,
@@ -720,7 +812,8 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
         controller: _tabController,
         indicator: BoxDecoration(
           color: Color(0xFF667eea).withOpacity(0.4),
-          border: Border.all(width: 1.2,color: Color(0xFF667eea).withOpacity(0.1)),
+          border:
+              Border.all(width: 1.2, color: Color(0xFF667eea).withOpacity(0.1)),
           borderRadius: BorderRadius.circular(25),
           boxShadow: [
             BoxShadow(
@@ -734,10 +827,10 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
         dividerColor: Colors.transparent,
         unselectedLabelColor: Colors.grey[800],
         labelStyle: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
-        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+        unselectedLabelStyle:
+            TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
         tabs: filterLabels.map((label) => Tab(child: Text(label))).toList(),
         indicatorSize: TabBarIndicatorSize.tab,
-
       ),
     );
   }
@@ -771,63 +864,63 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
           right: right,
           child: rotationAnimation != null
               ? AnimatedBuilder(
-            animation: rotationAnimation,
-            builder: (context, child) {
-              return Transform.rotate(
-                angle: rotationAnimation.value,
-                child: scaleAnimation != null
-                    ? AnimatedBuilder(
-                  animation: scaleAnimation,
+                  animation: rotationAnimation,
                   builder: (context, child) {
-                    return Transform.scale(
-                      scale: scaleAnimation.value * 0.7,
-                      child: Container(
-                        width: size,
-                        height: size,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withOpacity(opacity),
-                        ),
-                      ),
+                    return Transform.rotate(
+                      angle: rotationAnimation.value,
+                      child: scaleAnimation != null
+                          ? AnimatedBuilder(
+                              animation: scaleAnimation,
+                              builder: (context, child) {
+                                return Transform.scale(
+                                  scale: scaleAnimation.value * 0.7,
+                                  child: Container(
+                                    width: size,
+                                    height: size,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white.withOpacity(opacity),
+                                    ),
+                                  ),
+                                );
+                              },
+                            )
+                          : Container(
+                              width: size,
+                              height: size,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withOpacity(opacity),
+                              ),
+                            ),
                     );
                   },
                 )
-                    : Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withOpacity(opacity),
-                  ),
-                ),
-              );
-            },
-          )
               : scaleAnimation != null
-              ? AnimatedBuilder(
-            animation: scaleAnimation,
-            builder: (context, child) {
-              return Transform.scale(
-                scale: scaleAnimation.value * 0.8,
-                child: Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withOpacity(opacity),
-                  ),
-                ),
-              );
-            },
-          )
-              : Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withOpacity(opacity),
-            ),
-          ),
+                  ? AnimatedBuilder(
+                      animation: scaleAnimation,
+                      builder: (context, child) {
+                        return Transform.scale(
+                          scale: scaleAnimation.value * 0.8,
+                          child: Container(
+                            width: size,
+                            height: size,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withOpacity(opacity),
+                            ),
+                          ),
+                        );
+                      },
+                    )
+                  : Container(
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withOpacity(opacity),
+                      ),
+                    ),
         );
       },
     );
@@ -845,7 +938,8 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
     return AnimatedBuilder(
       animation: _floatingAnimation,
       builder: (context, child) {
-        double constrainedTop = (top + _floatingAnimation.value).clamp(0.0, 400.0);
+        double constrainedTop =
+            (top + _floatingAnimation.value).clamp(0.0, 400.0);
         return Positioned(
           top: constrainedTop,
           left: left,
@@ -867,7 +961,8 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
                           borderRadius: isCircle
                               ? null
                               : BorderRadius.circular(borderRadius ?? 8),
-                          shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
+                          shape:
+                              isCircle ? BoxShape.circle : BoxShape.rectangle,
                           color: Colors.white.withOpacity(opacity),
                         ),
                       ),
@@ -921,7 +1016,8 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
                         color: Colors.white.withOpacity(1),
                         borderRadius: BorderRadius.circular(100),
                       ),
-                      child: Icon(icon, color: tintColor.withOpacity(0.6), size: 28),
+                      child: Icon(icon,
+                          color: tintColor.withOpacity(0.6), size: 28),
                     ),
                     Spacer(),
                     Column(
@@ -964,21 +1060,36 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
     );
   }
 
-  List<Bill> _getFilteredBills(List<Bill> allBills) {
+  List<Bill> _getFilteredBills(List<Bill> bills) {
     switch (_billFilter) {
       case 'paid':
-        return allBills.where((bill) => bill.status == 'paid').toList();
+        return bills.where((bill) => bill.status == 'paid').toList();
       case 'pending':
-        return allBills
-            .where((bill) => bill.status == 'pending' || bill.status == 'partial')
-            .toList();
+        return bills.where((bill) {
+          if (bill.status == 'pending') return true;
+
+          // For partial bills, only show if there's remaining amount and arrear is not paid
+          if (bill.status == 'partial') {
+            return bill.remainingAmount != null &&
+                bill.remainingAmount! > 0 &&
+                !(bill.hasArrear && bill.isArrearPaid);
+          }
+
+          return false;
+        }).toList();
       case 'overdue':
         final now = DateTime.now();
-        return allBills
-            .where((bill) => bill.status != 'paid' && bill.dueDate.isBefore(now))
-            .toList();
+        return bills.where((bill) {
+          final isOverdue = bill.dueDate.isBefore(now) && bill.status != 'paid';
+
+          // Don't show bills where arrear is paid even if bill status is partial
+          final isArrearPaidPartial =
+              bill.status == 'partial' && bill.hasArrear && bill.isArrearPaid;
+
+          return isOverdue && !isArrearPaidPartial;
+        }).toList();
       default:
-        return allBills;
+        return bills;
     }
   }
 
@@ -993,7 +1104,8 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.receipt_long_outlined, size: 64, color: Colors.grey[400]),
+              Icon(Icons.receipt_long_outlined,
+                  size: 64, color: Colors.grey[400]),
               SizedBox(height: 16),
               Text(
                 'No ${_billFilter == 'all' ? '' : _billFilter} bills found',
@@ -1007,9 +1119,10 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
 
     return SliverList(
       delegate: SliverChildBuilderDelegate(
-            (context, index) {
+        (context, index) {
           final bill = filteredBills[index];
-          final tenant = tenantProvider.tenants.firstWhere((t) => t.id == bill.tenantId);
+          final tenant =
+              tenantProvider.tenants.firstWhere((t) => t.id == bill.tenantId);
           return _buildUniformBillCard(bill, tenant);
         },
         childCount: filteredBills.length,
@@ -1017,7 +1130,148 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
     );
   }
 
+  // Widget _buildUniformBillCard(Bill bill, Tenant tenant) {
+  //   return Container(
+  //     color: Colors.grey[50],
+  //     margin: EdgeInsets.symmetric(vertical: 12),
+  //     child: InkWell(
+  //       onTap: () {
+  //         Navigator.of(context).push(
+  //           MaterialPageRoute(
+  //             builder: (context) => BillDetailScreen(bill: bill, tenant: tenant),
+  //           ),
+  //         );
+  //       },
+  //       borderRadius: BorderRadius.circular(16),
+  //       child: Container(
+  //         padding: EdgeInsets.all(16),
+  //         decoration: BoxDecoration(
+  //           color: Colors.white,
+  //           borderRadius: BorderRadius.circular(16),
+  //           border: Border.all(color: Color(0xFF667eea).withOpacity(0.3), width: 1),
+  //         ),
+  //         child: Column(
+  //           crossAxisAlignment: CrossAxisAlignment.start,
+  //           children: [
+  //             Row(
+  //               children: [
+  //                 Container(
+  //                   width: 45,
+  //                   height: 45,
+  //                   decoration: BoxDecoration(
+  //                     color: Color(0xFF667eea),
+  //                     borderRadius: BorderRadius.circular(12),
+  //                   ),
+  //                   child: Center(
+  //                     child: Text(
+  //                       tenant.roomNumber,
+  //                       style: TextStyle(
+  //                         color: Colors.white,
+  //                         fontWeight: FontWeight.bold,
+  //                         fontSize: 14,
+  //                       ),
+  //                     ),
+  //                   ),
+  //                 ),
+  //                 SizedBox(width: 12),
+  //                 Expanded(
+  //                   child: Column(
+  //                     crossAxisAlignment: CrossAxisAlignment.start,
+  //                     children: [
+  //                       Text(
+  //                         tenant.name,
+  //                         style: TextStyle(
+  //                           fontSize: 16,
+  //                           fontWeight: FontWeight.bold,
+  //                           color: Colors.grey[800],
+  //                         ),
+  //                         overflow: TextOverflow.ellipsis,
+  //                       ),
+  //                       Text(
+  //                         bill.billMonth,
+  //                         style: TextStyle(
+  //                           color: Colors.grey[600],
+  //                           fontSize: 13,
+  //                         ),
+  //                       ),
+  //                     ],
+  //                   ),
+  //                 ),
+  //                 Column(
+  //                   crossAxisAlignment: CrossAxisAlignment.end,
+  //                   children: [
+  //                     Text(
+  //                       '₹${bill.totalAmount.toStringAsFixed(0)}',
+  //                       style: TextStyle(
+  //                         fontSize: 18,
+  //                         fontWeight: FontWeight.bold,
+  //                         color: Color(0xFF667eea),
+  //                       ),
+  //                     ),
+  //                     Container(
+  //                       padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+  //                       decoration: BoxDecoration(
+  //                         color: _getStatusColor(bill.status).withOpacity(0.1),
+  //                         borderRadius: BorderRadius.circular(8),
+  //                       ),
+  //                       child: Text(
+  //                         bill.status.toUpperCase(),
+  //                         style: TextStyle(
+  //                           color: _getStatusColor(bill.status),
+  //                           fontSize: 10,
+  //                           fontWeight: FontWeight.bold,
+  //                         ),
+  //                       ),
+  //                     ),
+  //                   ],
+  //                 ),
+  //               ],
+  //             ),
+  //             if (bill.status == 'partial' && bill.remainingAmount != null) ...[
+  //               SizedBox(height: 12),
+  //               Container(
+  //                 padding: EdgeInsets.all(10),
+  //                 decoration: BoxDecoration(
+  //                   color: Colors.blue.withOpacity(0.1),
+  //                   borderRadius: BorderRadius.circular(8),
+  //                 ),
+  //                 child: Row(
+  //                   children: [
+  //                     Icon(Icons.info_outline, size: 14, color: Colors.blue),
+  //                     SizedBox(width: 6),
+  //                     Text(
+  //                       'Remaining: ₹${bill.remainingAmount!.toStringAsFixed(0)}',
+  //                       style: TextStyle(
+  //                         color: Colors.blue[700],
+  //                         fontSize: 12,
+  //                         fontWeight: FontWeight.w500,
+  //                       ),
+  //                     ),
+  //                   ],
+  //                 ),
+  //               ),
+  //             ],
+  //           ],
+  //         ),
+  //       ),
+  //     ),
+  //   );
+  // }
+
   Widget _buildUniformBillCard(Bill bill, Tenant tenant) {
+    // Determine the actual display status
+    String displayStatus = bill.status;
+    if (bill.status == 'partial' && bill.hasArrear && bill.isArrearPaid) {
+      // If arrear is paid but bill is still partial, check if current bill amount is paid
+      final currentBillAmount = bill.totalAmount - (bill.arrearAmount ?? 0);
+      final paidForCurrentBill =
+          (bill.paidAmount ?? 0) - (bill.arrearAmount ?? 0);
+
+      if (paidForCurrentBill >= currentBillAmount) {
+        displayStatus = 'paid';
+      }
+    }
+
     return Container(
       color: Colors.grey[50],
       margin: EdgeInsets.symmetric(vertical: 12),
@@ -1025,7 +1279,8 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
         onTap: () {
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (context) => BillDetailScreen(bill: bill, tenant: tenant),
+              builder: (context) =>
+                  BillDetailScreen(bill: bill, tenant: tenant),
             ),
           );
         },
@@ -1035,7 +1290,8 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Color(0xFF667eea).withOpacity(0.3), width: 1),
+            border:
+                Border.all(color: Color(0xFF667eea).withOpacity(0.3), width: 1),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1096,15 +1352,17 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
                         ),
                       ),
                       Container(
-                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: _getStatusColor(bill.status).withOpacity(0.1),
+                          color:
+                              _getStatusColor(displayStatus).withOpacity(0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          bill.status.toUpperCase(),
+                          displayStatus.toUpperCase(),
                           style: TextStyle(
-                            color: _getStatusColor(bill.status),
+                            color: _getStatusColor(displayStatus),
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
                           ),
@@ -1114,7 +1372,12 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
                   ),
                 ],
               ),
-              if (bill.status == 'partial' && bill.remainingAmount != null) ...[
+
+              // Show remaining amount only if there's truly a remaining amount and arrear is not paid
+              if (bill.status == 'partial' &&
+                  bill.remainingAmount != null &&
+                  bill.remainingAmount! > 0 &&
+                  !(bill.hasArrear && bill.isArrearPaid)) ...[
                 SizedBox(height: 12),
                 Container(
                   padding: EdgeInsets.all(10),
@@ -1132,6 +1395,44 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
                           color: Colors.blue[700],
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              // Show arrear status information
+              if (bill.hasArrear) ...[
+                SizedBox(height: 12),
+                Container(
+                  padding: EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: bill.isArrearPaid
+                        ? Colors.green.withOpacity(0.1)
+                        : Colors.orange.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        bill.isArrearPaid ? Icons.check_circle : Icons.warning,
+                        size: 14,
+                        color: bill.isArrearPaid ? Colors.green : Colors.orange,
+                      ),
+                      SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          bill.isArrearPaid
+                              ? 'Previous arrear of ₹${bill.arrearAmount!.toStringAsFixed(0)} was paid'
+                              : 'Includes arrear of ₹${bill.arrearAmount!.toStringAsFixed(0)}',
+                          style: TextStyle(
+                            color: bill.isArrearPaid
+                                ? Colors.green[700]
+                                : Colors.orange[700],
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
@@ -1167,7 +1468,9 @@ class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
   _StickyHeaderDelegate({required this.child});
 
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => child;
+  Widget build(
+          BuildContext context, double shrinkOffset, bool overlapsContent) =>
+      child;
 
   @override
   double get maxExtent => 110.0;
@@ -1176,7 +1479,8 @@ class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
   double get minExtent => 110.0;
 
   @override
-  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) => false;
+  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) =>
+      false;
 }
 
 class ParticlePainter extends CustomPainter {
@@ -1193,7 +1497,7 @@ class ParticlePainter extends CustomPainter {
       final x = ((size.width * 0.1 * i) + (30 * math.sin(animationValue + i)))
           .clamp(0.0, size.width);
       final y = ((size.height * 0.1 * (i % 3)) +
-          (20 * math.cos(animationValue + i * 0.5)))
+              (20 * math.cos(animationValue + i * 0.5)))
           .clamp(0.0, size.height);
       final radius = 2 + (2 * math.sin(animationValue * 2 + i));
       canvas.drawCircle(Offset(x, y), radius, paint);
@@ -1328,10 +1632,14 @@ class _GlassyPillNavBarState extends State<GlassyPillNavBar>
               ),
               Row(
                 children: [
-                  _buildItem(Icons.dashboard, "Dashboard", 0, activeColor, inactiveColor),
-                  _buildItem(Icons.people, "Tenants", 1, activeColor, inactiveColor),
-                  _buildItem(Icons.receipt_long, "Bills", 2, activeColor, inactiveColor),
-                  _buildItem(Icons.settings, "Settings", 3, activeColor, inactiveColor),
+                  _buildItem(Icons.dashboard, "Dashboard", 0, activeColor,
+                      inactiveColor),
+                  _buildItem(
+                      Icons.people, "Tenants", 1, activeColor, inactiveColor),
+                  _buildItem(Icons.receipt_long, "Bills", 2, activeColor,
+                      inactiveColor),
+                  _buildItem(Icons.settings, "Settings", 3, activeColor,
+                      inactiveColor),
                 ],
               ),
             ],
@@ -1341,7 +1649,8 @@ class _GlassyPillNavBarState extends State<GlassyPillNavBar>
     );
   }
 
-  Widget _buildItem(IconData icon, String label, int index, Color activeColor, Color inactiveColor) {
+  Widget _buildItem(IconData icon, String label, int index, Color activeColor,
+      Color inactiveColor) {
     final bool isActive = index == widget.currentIndex;
     return Expanded(
       child: GestureDetector(
