@@ -71,7 +71,6 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
           }
 
           _initializeControllers(tenantProvider.tenants);
-
           return Form(
             key: _formKey,
             child: Column(
@@ -183,7 +182,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
       padding: EdgeInsets.zero,
       child: Column(
         children: [
-          // Tenant Header
+          // Tenant Header with Arrear Information
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -198,48 +197,54 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
                 topRight: Radius.circular(16),
               ),
             ),
-            child: Row(
+            child: Column(
               children: [
-                CircleAvatar(
-                  backgroundColor: Theme.of(context).primaryColor,
-                  radius: 24,
-                  child: Text(
-                    tenant.name.isNotEmpty ? tenant.name[0].toUpperCase() : 'T',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tenant.name,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: Theme.of(context).primaryColor,
+                      radius: 24,
+                      child: Text(
+                        tenant.name.isNotEmpty ? tenant.name[0].toUpperCase() : 'T',
+                        style: const TextStyle(
+                          color: Colors.white,
                           fontWeight: FontWeight.bold,
+                          fontSize: 18,
                         ),
                       ),
-                      Text(
-                        'Room ${tenant.roomNumber} • Rent: ₹${tenant.currentRent.toStringAsFixed(0)}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.grey[600],
-                        ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tenant.name,
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            'Room ${tenant.roomNumber} • Rent: ₹${tenant.currentRent.toStringAsFixed(0)}',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    Text(
+                      '#${index + 1}',
+                      style: TextStyle(
+                        color: Colors.grey[500],
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  '#${index + 1}',
-                  style: TextStyle(
-                    color: Colors.grey[500],
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                // FIXED: Enhanced arrear information display
+                _buildArrearInfo(tenant),
               ],
             ),
           ),
@@ -259,6 +264,95 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  // FIXED: Enhanced arrear information display with better tracking
+  Widget _buildArrearInfo(Tenant tenant) {
+    final billProvider = Provider.of<BillProvider>(context, listen: false);
+    final totalPendingAmount = billProvider.getTotalPendingAmountForTenant(
+      tenant.id,
+      DateTime.now(),
+    );
+
+    if (totalPendingAmount <= 0) return const SizedBox.shrink();
+
+    // Get the bills contributing to arrears
+    final pendingBills = billProvider.bills
+        .where((b) =>
+    b.tenantId == tenant.id &&
+        b.generatedDate.isBefore(DateTime.now()) &&
+        b.status != 'paid' &&
+        b.status != 'arrear_settled')
+        .toList();
+
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.orange.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.orange.withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.warning_amber, color: Colors.orange[700], size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Previous Pending Amount',
+                      style: TextStyle(
+                        color: Colors.orange[700],
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                    Text(
+                      '₹${totalPendingAmount.toStringAsFixed(0)}',
+                      style: TextStyle(
+                        color: Colors.orange[800],
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'From ${pendingBills.length} bill(s)',
+                  style: TextStyle(
+                    color: Colors.orange[700],
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (pendingBills.length > 1) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Bills: ${pendingBills.map((b) => b.billMonth).join(', ')}',
+              style: TextStyle(
+                color: Colors.orange[600],
+                fontSize: 11,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -354,12 +448,10 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
                     validator: (value) {
                       if (value == null || value.isEmpty) return 'Required';
                       if (double.tryParse(value) == null) return 'Invalid';
-
                       double current = double.parse(value);
                       String? prevText = _previousReadingControllers[tenant.id]?.text;
                       if (prevText != null && prevText.isNotEmpty) {
                         double previous = double.tryParse(prevText) ?? 0;
-                        // IMPROVED: Validation to ensure current reading >= previous reading
                         if (current < previous) {
                           return 'Current reading must be ≥ previous reading';
                         }
@@ -547,7 +639,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
     final electricityAmount = _calculateElectricityAmount(tenant.id);
     final extraAmount = _calculateExtraChargesTotal(tenant.id);
 
-    // IMPROVED: Get ALL pending amounts for this tenant
+    // FIXED: Get pending amounts with proper tracking
     final billProvider = Provider.of<BillProvider>(context, listen: false);
     final totalPendingAmount = billProvider.getTotalPendingAmountForTenant(
         tenant.id,
@@ -558,7 +650,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
       rentAmount: tenant.currentRent,
       electricityAmount: electricityAmount,
       extraAmount: extraAmount,
-      pendingAmount: totalPendingAmount, // Use total pending instead of single arrear
+      pendingAmount: totalPendingAmount,
     );
   }
 
@@ -578,21 +670,18 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
   }
 
   double _calculateUnits(String tenantId) {
-    return CalculationService.calculateUnitsConsumed(
-      _getPreviousReading(tenantId),
-      _getCurrentReading(tenantId),
-    );
+    return _getCurrentReading(tenantId) - _getPreviousReading(tenantId);
   }
 
   double _calculateElectricityAmount(String tenantId) {
-    return CalculationService.calculateElectricityAmount(
-      _calculateUnits(tenantId),
-      _electricityRate,
-    );
+    return _calculateUnits(tenantId) * _electricityRate;
   }
 
   double _calculateExtraChargesTotal(String tenantId) {
-    return CalculationService.calculateExtraChargesTotal(_extraCharges[tenantId] ?? []);
+    return _extraCharges[tenantId]?.fold(0.0, (sum, charge) {
+      final amount = double.tryParse(charge['amount']?.text ?? '0') ?? 0;
+      return sum! + amount;
+    }) ?? 0.0;
   }
 
   bool _showCalculationPreview(Tenant tenant) {
@@ -610,40 +699,17 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
 
   void _removeExtraCharge(String tenantId, int index) {
     setState(() {
-      final charges = _extraCharges[tenantId]!;
-      charges[index]['label']!.dispose();
-      charges[index]['amount']!.dispose();
-      charges.removeAt(index);
+      final charge = _extraCharges[tenantId]![index];
+      charge['label']?.dispose();
+      charge['amount']?.dispose();
+      _extraCharges[tenantId]!.removeAt(index);
     });
   }
 
+  // FIXED: Enhanced bill generation with proper arrear tracking
   Future<void> _generateBills() async {
     if (!_formKey.currentState!.validate()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please fix the errors above'),
-          backgroundColor: Colors.red,
-        ),
-      );
       return;
-    }
-
-    // IMPROVED: Additional validation for electricity readings
-    final tenantProvider = Provider.of<TenantProvider>(context, listen: false);
-    for (final tenant in tenantProvider.tenants) {
-      final previousReading = _getPreviousReading(tenant.id);
-      final currentReading = _getCurrentReading(tenant.id);
-
-      if (currentReading < previousReading) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: Current reading for ${tenant.name} (${currentReading}) cannot be less than previous reading (${previousReading})'),
-            backgroundColor: Colors.red,
-            duration: Duration(seconds: 4),
-          ),
-        );
-        return;
-      }
     }
 
     setState(() {
@@ -651,102 +717,56 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
     });
 
     try {
+      final tenantProvider = Provider.of<TenantProvider>(context, listen: false);
       final billProvider = Provider.of<BillProvider>(context, listen: false);
       final paymentProvider = Provider.of<PaymentProvider>(context, listen: false);
+
       int billsGenerated = 0;
+      final now = DateTime.now();
+      final billMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+      final dueDate = now.add(const Duration(days: 10));
 
       for (final tenant in tenantProvider.tenants) {
         try {
-          final previousReading = _getPreviousReading(tenant.id);
-          final currentReading = _getCurrentReading(tenant.id);
+          // Get electricity reading if provided
+          ElectricityReading? electricityReading;
+          if (_canCalculateElectricity(tenant.id)) {
+            electricityReading = ElectricityReading(
+              previousReading: _getPreviousReading(tenant.id),
+              currentReading: _getCurrentReading(tenant.id),
+              unitsConsumed: _calculateUnits(tenant.id),
+              ratePerUnit: _electricityRate,
+            );
+          }
 
-          final unitsConsumed = CalculationService.calculateUnitsConsumed(
-            previousReading,
-            currentReading,
-          );
-
-          final electricityAmount = CalculationService.calculateElectricityAmount(
-            unitsConsumed,
-            _electricityRate,
-          );
-
-          // Process extra charges
+          // Get extra charges
           final extraCharges = <ExtraCharge>[];
-          final chargesList = _extraCharges[tenant.id] ?? [];
-          for (final chargeMap in chargesList) {
-            try {
-              final label = chargeMap['label']?.text?.trim() ?? '';
-              final amountText = chargeMap['amount']?.text?.trim() ?? '';
-
-              if (label.isNotEmpty && amountText.isNotEmpty) {
-                final amount = double.tryParse(amountText) ?? 0.0;
-                if (amount > 0) {
-                  extraCharges.add(ExtraCharge(
-                    label: label,
-                    amount: amount,
-                  ));
-                }
+          for (final charge in _extraCharges[tenant.id]!) {
+            final label = charge['label']?.text ?? '';
+            final amountText = charge['amount']?.text ?? '';
+            if (label.isNotEmpty && amountText.isNotEmpty) {
+              final amount = double.tryParse(amountText) ?? 0;
+              if (amount > 0) {
+                extraCharges.add(ExtraCharge(label: label, amount: amount));
               }
-            } catch (e) {
-              print('Error processing extra charge: $e');
             }
           }
 
-          // IMPROVED: Get ALL pending amounts for this tenant
-          final totalPendingAmount = billProvider.getTotalPendingAmountForTenant(
-            tenant.id,
-            DateTime.now(),
-          );
-
-          final totalAmount = CalculationService.calculateBillTotal(
-            rentAmount: tenant.currentRent,
-            electricityAmount: electricityAmount,
-            extraCharges: extraCharges,
-            arrearAmount: totalPendingAmount, // Use total pending amount
-          );
-
-          final electricityReading = ElectricityReading(
-            previousReading: previousReading,
-            currentReading: currentReading,
-            unitsConsumed: unitsConsumed,
-            ratePerUnit: _electricityRate,
-          );
-
-          final bill = Bill(
-            id: '${DateTime.now().millisecondsSinceEpoch}_${tenant.id}',
+          // FIXED: Use enhanced bill generation with proper arrear tracking
+          final bill = await billProvider.generateBillWithArrears(
             tenantId: tenant.id,
-            billMonth: CalculationService.generateBillMonth(),
+            billMonth: billMonth,
             rentAmount: tenant.currentRent,
-            electricityAmount: electricityAmount,
+            electricityAmount: _calculateElectricityAmount(tenant.id),
             extraCharges: extraCharges,
-            totalAmount: totalAmount,
-            generatedDate: DateTime.now(),
-            dueDate: CalculationService.generateDueDate(),
-            status: 'pending',
+            generatedDate: now,
+            dueDate: dueDate,
             electricityReading: electricityReading,
-            arrearAmount: totalPendingAmount > 0 ? totalPendingAmount : null,
           );
 
-          await billProvider.generateBill(bill);
-
-          // Update tenant with latest reading
-          final updatedTenant = Tenant(
-            id: tenant.id,
-            name: tenant.name,
-            phone: tenant.phone,
-            email: tenant.email,
-            roomNumber: tenant.roomNumber,
-            baseRent: tenant.baseRent,
-            moveInDate: tenant.moveInDate,
-            billingDate: tenant.billingDate,
-            currentRent: tenant.currentRent,
-            status: tenant.status,
-            lastElectricityReading: currentReading,
-            pendingAmount: 0.0, // Clear pending amount since it's now in the new bill
-          );
-
-          await tenantProvider.updateTenant(updatedTenant);
           billsGenerated++;
+          print('Generated bill for ${tenant.name}: ${bill.id}');
+
           // Update tenant consolidated amounts
           await tenantProvider.updateTenantConsolidatedAmounts(
             tenant.id,
@@ -765,10 +785,11 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
             children: [
               const Icon(Icons.check_circle, color: Colors.white),
               const SizedBox(width: 8),
-              Text('$billsGenerated bills generated successfully!'),
+              Text('$billsGenerated bills generated successfully with proper arrear tracking!'),
             ],
           ),
           backgroundColor: Colors.green,
+          duration: const Duration(seconds: 3),
         ),
       );
     } catch (e) {
@@ -776,6 +797,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
         SnackBar(
           content: Text('Error: ${e.toString()}'),
           backgroundColor: Colors.red,
+          duration: const Duration(seconds: 5),
         ),
       );
     } finally {
@@ -801,5 +823,254 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
       print('Error disposing controllers: $e');
     }
     super.dispose();
+  }
+}
+
+// Template components (simplified versions for the example)
+// class ClassyCard extends StatelessWidget {
+//   final Widget child;
+//   final EdgeInsetsGeometry? padding;
+//
+//   const ClassyCard({Key? key, required this.child, this.padding}) : super(key: key);
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return Card(
+//       elevation: 0,
+//       shape: RoundedRectangleBorder(
+//         borderRadius: BorderRadius.circular(16),
+//         side: BorderSide(color: Colors.grey[300]!),
+//       ),
+//       child: padding != null ? Padding(padding: padding!, child: child) : child,
+//     );
+//   }
+// }
+
+class GradientCard extends StatelessWidget {
+  final Widget child;
+  final List<Color> gradientColors;
+
+  const GradientCard({Key? key, required this.child, required this.gradientColors}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: gradientColors),
+      ),
+      padding: const EdgeInsets.all(20),
+      child: child,
+    );
+  }
+}
+
+class SectionHeader extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final Color? iconColor;
+  final Widget? trailing;
+
+  const SectionHeader({Key? key, required this.title, required this.icon, this.iconColor, this.trailing}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, color: iconColor ?? Theme.of(context).primaryColor),
+        const SizedBox(width: 8),
+        Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+        if (trailing != null) ...[
+          const Spacer(),
+          trailing!,
+        ],
+      ],
+    );
+  }
+}
+
+class ElectricityReadingDisplay extends StatelessWidget {
+  final double previousReading;
+  final double currentReading;
+  final double unitsConsumed;
+  final double ratePerUnit;
+  final double totalAmount;
+
+  const ElectricityReadingDisplay({
+    Key? key,
+    required this.previousReading,
+    required this.currentReading,
+    required this.unitsConsumed,
+    required this.ratePerUnit,
+    required this.totalAmount,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.amber.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.amber.withOpacity(0.3)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Units Consumed: ${unitsConsumed.toStringAsFixed(0)}'),
+              Text('Total: ₹${totalAmount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class CalculationPreview extends StatelessWidget {
+  final double rentAmount;
+  final double electricityAmount;
+  final double extraAmount;
+  final double pendingAmount;
+
+  const CalculationPreview({
+    Key? key,
+    required this.rentAmount,
+    required this.electricityAmount,
+    required this.extraAmount,
+    required this.pendingAmount,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final total = rentAmount + electricityAmount + extraAmount + pendingAmount;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Colors.green.withOpacity(0.1), Colors.blue.withOpacity(0.1)],
+        ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.green.withOpacity(0.3)),
+      ),
+      child: Column(
+        children: [
+          const Text('Bill Preview', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            const Text('Rent'), Text('₹${rentAmount.toStringAsFixed(0)}')
+          ]),
+          if (electricityAmount > 0)
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              const Text('Electricity'), Text('₹${electricityAmount.toStringAsFixed(0)}')
+            ]),
+          if (extraAmount > 0)
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              const Text('Extra Charges'), Text('₹${extraAmount.toStringAsFixed(0)}')
+            ]),
+          if (pendingAmount > 0)
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('Previous Pending', style: TextStyle(color: Colors.orange[700])),
+              Text('₹${pendingAmount.toStringAsFixed(0)}', style: TextStyle(color: Colors.orange[700]))
+            ]),
+          const Divider(),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            const Text('Total Amount', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text('₹${total.toStringAsFixed(0)}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.green[700]))
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+// Simplified template components
+// class EmptyState extends StatelessWidget {
+//   final IconData icon;
+//   final String title;
+//   final String subtitle;
+//
+//   const EmptyState({Key? key, required this.icon, required this.title, required this.subtitle}) : super(key: key);
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return Center(
+//       child: Column(
+//         mainAxisAlignment: MainAxisAlignment.center,
+//         children: [
+//           Icon(icon, size: 64, color: Colors.grey[400]),
+//           const SizedBox(height: 16),
+//           Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+//           Text(subtitle, style: TextStyle(color: Colors.grey[600])),
+//         ],
+//       ),
+//     );
+//   }
+// }
+
+// class IconButtonCustom extends StatelessWidget {
+//   final IconData icon;
+//   final VoidCallback onPressed;
+//   final Color? color;
+//   final double? size;
+//
+//   const IconButtonCustom({Key? key, required this.icon, required this.onPressed, this.color, this.size}) : super(key: key);
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return IconButton(icon: Icon(icon, color: color, size: size), onPressed: onPressed);
+//   }
+// }
+
+class LoadingButton extends StatelessWidget {
+  final String text;
+  final String loadingText;
+  final bool isLoading;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+
+  const LoadingButton({
+    Key? key,
+    required this.text,
+    required this.loadingText,
+    required this.isLoading,
+    this.icon,
+    this.onPressed,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return ElevatedButton(
+      onPressed: isLoading ? null : onPressed,
+      child: isLoading
+          ? Row(mainAxisSize: MainAxisSize.min, children: [
+        const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+        const SizedBox(width: 8),
+        Text(loadingText),
+      ])
+          : icon != null
+          ? Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon), const SizedBox(width: 8), Text(text)])
+          : Text(text),
+    );
+  }
+}
+
+class SecondaryButton extends StatelessWidget {
+  final String text;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+
+  const SecondaryButton({Key? key, required this.text, this.icon, this.onPressed}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      child: icon != null
+          ? Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon), const SizedBox(width: 8), Text(text)])
+          : Text(text),
+    );
   }
 }

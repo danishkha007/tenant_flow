@@ -212,7 +212,7 @@ class PaymentProvider with ChangeNotifier {
     return dateRangePayments;
   }
 
-  // Record a new payment and link it to a bill
+  // FIXED: Enhanced payment recording with arrear settlement tracking
   Future<Payment> recordPayment({
     required String billId,
     required String tenantId,
@@ -220,6 +220,8 @@ class PaymentProvider with ChangeNotifier {
     DateTime? paymentDate,
     String paymentMethod = 'cash',
     String? notes,
+    String? arrearSettlementType,
+    List<String>? settledBillIds,
   }) async {
     try {
       final payment = Payment(
@@ -231,6 +233,8 @@ class PaymentProvider with ChangeNotifier {
         paymentMethod: paymentMethod,
         notes: notes,
         status: 'confirmed',
+        arrearSettlementType: arrearSettlementType,
+        settledBillIds: settledBillIds ?? [],
       );
 
       await addPayment(payment);
@@ -252,6 +256,7 @@ class PaymentProvider with ChangeNotifier {
       'totalAmount': confirmedPayments.fold(0.0, (double sum, payment) => sum + payment.amount),
       'lastPaymentDate': confirmedPayments.isNotEmpty ? confirmedPayments.first.paymentDate : null,
       'paymentMethods': confirmedPayments.map((p) => p.paymentMethod).toSet().toList(),
+      'arrearSettlements': confirmedPayments.where((p) => p.isArrearSettlement).length,
     };
   }
 
@@ -279,5 +284,32 @@ class PaymentProvider with ChangeNotifier {
       monthlyRevenue[month] = (monthlyRevenue[month] ?? 0) + payment.amount;
     }
     return monthlyRevenue;
+  }
+
+  // ADDED: Get arrear settlement payments
+  List<Payment> getArrearSettlementPayments() {
+    return _payments.where((payment) => payment.isArrearSettlement).toList();
+  }
+
+  // ADDED: Get payments that settled multiple bills
+  List<Payment> getMultiBillSettlementPayments() {
+    return _payments.where((payment) => payment.settledMultipleBills).toList();
+  }
+
+  // ADDED: Get detailed payment analysis
+  Map<String, dynamic> getPaymentAnalysis() {
+    final confirmedPayments = _payments.where((p) => p.status == 'confirmed').toList();
+    final arrearPayments = confirmedPayments.where((p) => p.isArrearSettlement).toList();
+
+    return {
+      'totalPayments': confirmedPayments.length,
+      'totalAmount': confirmedPayments.fold(0.0, (double sum, p) => sum + p.amount),
+      'regularPayments': confirmedPayments.length - arrearPayments.length,
+      'arrearSettlementPayments': arrearPayments.length,
+      'arrearSettlementAmount': arrearPayments.fold(0.0, (double sum, p) => sum + p.amount),
+      'averagePaymentAmount': confirmedPayments.isNotEmpty
+          ? confirmedPayments.fold(0.0, (double sum, p) => sum + p.amount) / confirmedPayments.length
+          : 0.0,
+    };
   }
 }

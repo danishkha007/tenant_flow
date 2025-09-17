@@ -8,7 +8,7 @@ class Bill {
   final double totalAmount;
   final DateTime generatedDate;
   final DateTime dueDate;
-  final String status; // pending, partial, paid, overdue
+  final String status; // pending, partial, paid, overdue, arrear_settled
   final DateTime? paymentDate; // Last payment date
   final double? paidAmount; // Total amount paid (sum of all payments)
   final double? remainingAmount;
@@ -17,6 +17,11 @@ class Bill {
   final DateTime? arrearPaidDate;
   final List<String> paymentIds; // List of payment IDs for this bill
   final double currentBillAmount; // Amount for current month only (excluding arrears)
+
+  // FIXED: Added arrear tracking fields
+  final List<String> arrearBillIds; // Bills whose arrears are included in this bill
+  final String? arrearSettledByBillId; // If this bill's arrear was settled by another bill
+  final DateTime? arrearSettledDate; // When this bill's arrear was settled
 
   Bill({
     required this.id,
@@ -37,6 +42,9 @@ class Bill {
     this.arrearPaidDate,
     this.paymentIds = const [],
     double? currentBillAmount,
+    this.arrearBillIds = const [],
+    this.arrearSettledByBillId,
+    this.arrearSettledDate,
   }) : currentBillAmount = currentBillAmount ??
       (rentAmount + electricityAmount + extraCharges.fold(0.0, (sum, charge) => sum + charge.amount));
 
@@ -48,7 +56,11 @@ class Bill {
   double get totalRemaining => remainingAmount ?? 0.0;
   bool get isFullyPaid => status == 'paid';
   bool get isPartiallyPaid => status == 'partial';
-  bool get isOverdue => status == 'overdue' || (status != 'paid' && dueDate.isBefore(DateTime.now()));
+  bool get isOverdue => status == 'overdue' || (status != 'paid' && status != 'arrear_settled' && dueDate.isBefore(DateTime.now()));
+
+  // FIXED: Added arrear settlement tracking
+  bool get isArrearSettledElsewhere => status == 'arrear_settled';
+  bool get includesArrears => arrearBillIds.isNotEmpty;
 
   factory Bill.fromJson(Map<String, dynamic> json) {
     try {
@@ -71,6 +83,12 @@ class Bill {
       List<String> paymentIds = [];
       if (json['paymentIds'] != null) {
         paymentIds = (json['paymentIds'] as List).cast<String>();
+      }
+
+      // FIXED: Parse arrear tracking fields
+      List<String> arrearBillIds = [];
+      if (json['arrearBillIds'] != null) {
+        arrearBillIds = (json['arrearBillIds'] as List).cast<String>();
       }
 
       return Bill(
@@ -100,6 +118,11 @@ class Bill {
             : null,
         paymentIds: paymentIds,
         currentBillAmount: (json['currentBillAmount'] as num?)?.toDouble(),
+        arrearBillIds: arrearBillIds,
+        arrearSettledByBillId: json['arrearSettledByBillId']?.toString(),
+        arrearSettledDate: json['arrearSettledDate'] != null
+            ? DateTime.parse(json['arrearSettledDate'])
+            : null,
       );
     } catch (e) {
       print('Error parsing Bill from JSON: $e');
@@ -140,6 +163,9 @@ class Bill {
         'arrearPaidDate': arrearPaidDate?.toIso8601String(),
         'paymentIds': paymentIds,
         'currentBillAmount': currentBillAmount,
+        'arrearBillIds': arrearBillIds,
+        'arrearSettledByBillId': arrearSettledByBillId,
+        'arrearSettledDate': arrearSettledDate?.toIso8601String(),
       };
     } catch (e) {
       print('Error converting Bill to JSON: $e');
@@ -156,6 +182,42 @@ class Bill {
         'status': status,
       };
     }
+  }
+
+  // FIXED: Create copy with arrear settlement
+  Bill copyWithArrearSettlement({
+    String? status,
+    String? arrearSettledByBillId,
+    DateTime? arrearSettledDate,
+  }) {
+    return Bill(
+      id: id,
+      tenantId: tenantId,
+      billMonth: billMonth,
+      rentAmount: rentAmount,
+      electricityAmount: electricityAmount,
+      extraCharges: extraCharges,
+      totalAmount: totalAmount,
+      generatedDate: generatedDate,
+      dueDate: dueDate,
+      status: status ?? this.status,
+      paymentDate: paymentDate,
+      paidAmount: paidAmount,
+      remainingAmount: remainingAmount,
+      electricityReading: electricityReading,
+      arrearAmount: arrearAmount,
+      arrearPaidDate: arrearPaidDate,
+      paymentIds: paymentIds,
+      currentBillAmount: currentBillAmount,
+      arrearBillIds: arrearBillIds,
+      arrearSettledByBillId: arrearSettledByBillId ?? this.arrearSettledByBillId,
+      arrearSettledDate: arrearSettledDate ?? this.arrearSettledDate,
+    );
+  }
+
+  @override
+  String toString() {
+    return 'Bill(id: $id, month: $billMonth, tenant: $tenantId, total: $totalAmount, status: $status)';
   }
 }
 

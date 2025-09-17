@@ -59,7 +59,7 @@ class TenantProvider with ChangeNotifier {
     }
   }
 
-  // Update tenant's consolidated amounts based on bills and payments
+  // FIXED: Enhanced consolidated amounts calculation with proper arrear handling
   Future<void> updateTenantConsolidatedAmounts(
       String tenantId,
       List<Bill> allBills,
@@ -75,10 +75,16 @@ class TenantProvider with ChangeNotifier {
       final tenantBills = allBills.where((b) => b.tenantId == tenantId).toList();
       final tenantPayments = allPayments.where((p) => p.tenantId == tenantId && p.status == 'confirmed').toList();
 
-      final totalBilledAmount = tenantBills.fold(0.0, (double sum, bill) => sum + bill.totalAmount);
+      // CRITICAL FIX: Exclude arrear_settled bills from total billed amount
+      // Only count bills that were actually charged to the tenant directly
+      final effectiveBills = tenantBills.where((b) => b.status != 'arrear_settled').toList();
+
+      final totalBilledAmount = effectiveBills.fold(0.0, (double sum, bill) => sum + bill.totalAmount);
       final totalPaidAmount = tenantPayments.fold(0.0, (double sum, payment) => sum + payment.amount);
+
+      // FIXED: Calculate outstanding excluding bills settled as arrears
       final totalOutstandingAmount = tenantBills
-          .where((b) => b.status != 'paid')
+          .where((b) => b.status != 'paid' && b.status != 'arrear_settled')
           .fold(0.0, (double sum, bill) => sum + (bill.remainingAmount ?? bill.totalAmount));
 
       // Find last payment and bill dates
@@ -111,9 +117,16 @@ class TenantProvider with ChangeNotifier {
       notifyListeners();
 
       print('Updated consolidated amounts for tenant ${tenant.name}:');
-      print('  Total Billed: ₹${totalBilledAmount.toStringAsFixed(0)}');
+      print('  FIXED Total Billed (excluding arrear_settled): ₹${totalBilledAmount.toStringAsFixed(0)}');
       print('  Total Paid: ₹${totalPaidAmount.toStringAsFixed(0)}');
       print('  Outstanding: ₹${totalOutstandingAmount.toStringAsFixed(0)}');
+
+      // FIXED: Log bill status breakdown
+      final paidBills = tenantBills.where((b) => b.status == 'paid').length;
+      final pendingBills = tenantBills.where((b) => b.status == 'pending').length;
+      final arrearSettledBills = tenantBills.where((b) => b.status == 'arrear_settled').length;
+      print('  Bill Status: ${paidBills} paid, ${pendingBills} pending, ${arrearSettledBills} arrear-settled (excluded from total)');
+      print('  Payment Rate: ${totalBilledAmount > 0 ? ((totalPaidAmount / totalBilledAmount) * 100).toStringAsFixed(1) : 0}%');
     } catch (e) {
       print('Error updating tenant consolidated amounts: $e');
     }
@@ -132,62 +145,6 @@ class TenantProvider with ChangeNotifier {
       print('Error updating all tenants consolidated amounts: $e');
     }
   }
-
-  // Get tenant summary with detailed breakdown
-  // TenantSummary getTenantSummary(String tenantId, List<Bill> allBills, List<Payment> allPayments) {
-  //   final tenant = getTenantById(tenantId);
-  //   if (tenant == null) {
-  //     throw Exception('Tenant not found');
-  //   }
-  //
-  //   final tenantBills = allBills.where((b) => b.tenantId == tenantId).toList();
-  //   final tenantPayments = allPayments.where((p) => p.tenantId == tenantId && p.status == 'confirmed').toList();
-  //
-  //   // Calculate bill statistics
-  //   final totalBills = tenantBills.length;
-  //   final paidBills = tenantBills.where((b) => b.status == 'paid').length;
-  //   final pendingBills = tenantBills.where((b) => b.status == 'pending').length;
-  //   final overdueBills = tenantBills.where((b) => b.isOverdue).length;
-  //
-  //   // Calculate financial amounts
-  //   final totalBilled = tenantBills.fold(0.0, (double sum, bill) => sum + bill.totalAmount);
-  //   final totalPaid = tenantPayments.fold(0.0, (double sum, payment) => sum + payment.amount);
-  //   final outstandingAmount = tenantBills
-  //       .where((b) => b.status != 'paid')
-  //       .fold(0.0, (double sum, bill) => sum + (bill.remainingAmount ?? bill.totalAmount));
-  //
-  //   // Calculate advance amount if any
-  //   final advanceAmount = totalPaid > totalBilled ? totalPaid - totalBilled : 0.0;
-  //
-  //   // Find next due date
-  //   final unpaidBills = tenantBills.where((b) => b.status != 'paid').toList();
-  //   DateTime? nextDueDate;
-  //   if (unpaidBills.isNotEmpty) {
-  //     unpaidBills.sort((a, b) => a.dueDate.compareTo(b.dueDate));
-  //     nextDueDate = unpaidBills.first.dueDate;
-  //   }
-  //
-  //   return TenantSummary(
-  //     tenantId: tenantId,
-  //     tenantName: tenant.name,
-  //     roomNumber: tenant.roomNumber,
-  //     totalBilled: totalBilled,
-  //     totalPaid: totalPaid,
-  //     outstandingAmount: outstandingAmount,
-  //     advanceAmount: advanceAmount,
-  //     totalBills: totalBills,
-  //     paidBills: paidBills,
-  //     pendingBills: pendingBills,
-  //     overdueBills: overdueBills,
-  //     lastPaymentDate: tenantPayments.isNotEmpty
-  //         ? tenantPayments.map((p) => p.paymentDate).reduce((a, b) => a.isAfter(b) ? a : b)
-  //         : null,
-  //     lastBillDate: tenantBills.isNotEmpty
-  //         ? tenantBills.map((b) => b.generatedDate).reduce((a, b) => a.isAfter(b) ? a : b)
-  //         : null,
-  //     nextDueDate: nextDueDate,
-  //   );
-  // }
 
   Future<void> _saveTenants() async {
     try {
@@ -212,7 +169,7 @@ class TenantProvider with ChangeNotifier {
     return _tenants.where((tenant) => tenant.status == 'active').toList();
   }
 
-  // Get tenants with outstanding amounts
+  // FIXED: Get tenants with outstanding amounts (excluding arrear-settled bills)
   List<Tenant> getTenantsWithOutstanding() {
     return _tenants
         .where((tenant) => tenant.totalOutstandingAmount > 0)
@@ -226,12 +183,12 @@ class TenantProvider with ChangeNotifier {
         .toList();
   }
 
-  // Calculate total outstanding across all tenants
+  // FIXED: Calculate totals excluding arrear-settled bills
   double getTotalOutstandingAmount() {
     return _tenants.fold(0.0, (sum, tenant) => sum + tenant.totalOutstandingAmount);
   }
 
-  // Calculate total billed amount across all tenants
+  // FIXED: Only count effective bills (excluding arrear_settled)
   double getTotalBilledAmount() {
     return _tenants.fold(0.0, (sum, tenant) => sum + tenant.totalBilledAmount);
   }
@@ -251,7 +208,6 @@ class TenantProvider with ChangeNotifier {
           tenant.baseRent,
           tenant.moveInDate,
         );
-
         final updatedTenant = tenant.copyWith(currentRent: updatedRent);
         await updateTenant(updatedTenant);
       }
@@ -271,7 +227,7 @@ class TenantProvider with ChangeNotifier {
     }
   }
 
-  // Get payment performance summary for a tenant
+  // FIXED: Enhanced payment performance summary with arrear settlement tracking
   Map<String, dynamic> getTenantPaymentPerformance(String tenantId, List<Bill> allBills, List<Payment> allPayments) {
     final tenantBills = allBills.where((b) => b.tenantId == tenantId).toList();
     final tenantPayments = allPayments.where((p) => p.tenantId == tenantId && p.status == 'confirmed').toList();
@@ -279,6 +235,7 @@ class TenantProvider with ChangeNotifier {
     // Calculate on-time payments
     int onTimePayments = 0;
     int latePayments = 0;
+    int arrearSettlements = 0;
 
     for (final bill in tenantBills.where((b) => b.status == 'paid')) {
       if (bill.paymentDate != null && bill.paymentDate!.isBefore(bill.dueDate.add(Duration(days: 1)))) {
@@ -288,15 +245,20 @@ class TenantProvider with ChangeNotifier {
       }
     }
 
+    // Count bills settled as arrears
+    arrearSettlements = tenantBills.where((b) => b.status == 'arrear_settled').length;
+
     final totalPaidBills = onTimePayments + latePayments;
     final onTimePercentage = totalPaidBills > 0 ? (onTimePayments / totalPaidBills) * 100 : 0.0;
 
     return {
       'onTimePayments': onTimePayments,
       'latePayments': latePayments,
+      'arrearSettlements': arrearSettlements,
       'onTimePercentage': onTimePercentage,
       'averagePaymentDelay': _calculateAveragePaymentDelay(tenantBills),
       'paymentConsistency': _calculatePaymentConsistency(tenantPayments),
+      'totalSettledBills': totalPaidBills + arrearSettlements,
     };
   }
 
@@ -318,7 +280,6 @@ class TenantProvider with ChangeNotifier {
 
     // Calculate consistency based on payment intervals
     payments.sort((a, b) => a.paymentDate.compareTo(b.paymentDate));
-
     List<int> intervals = [];
     for (int i = 1; i < payments.length; i++) {
       intervals.add(payments[i].paymentDate.difference(payments[i-1].paymentDate).inDays);
@@ -333,5 +294,99 @@ class TenantProvider with ChangeNotifier {
 
     // Convert to consistency percentage (lower standard deviation = higher consistency)
     return (100.0 - (standardDeviation * 2)).clamp(0.0, 100.0);
+  }
+
+  // ADDED: Get tenant summary with arrear settlement details
+  Map<String, dynamic> getTenantArrearSummary(String tenantId, List<Bill> allBills) {
+    final tenantBills = allBills.where((b) => b.tenantId == tenantId).toList();
+
+    final pendingBills = tenantBills.where((b) => b.status == 'pending' || b.status == 'partial').toList();
+    final arrearSettledBills = tenantBills.where((b) => b.status == 'arrear_settled').toList();
+    final billsWithArrears = tenantBills.where((b) => b.includesArrears).toList();
+
+    return {
+      'currentPendingBills': pendingBills.length,
+      'currentPendingAmount': pendingBills.fold(0.0, (double sum, b) => sum + (b.remainingAmount ?? b.totalAmount)),
+      'arrearSettledBills': arrearSettledBills.length,
+      'arrearSettledAmount': arrearSettledBills.fold(0.0, (double sum, b) => sum + b.totalAmount),
+      'billsIncludingArrears': billsWithArrears.length,
+      'arrearSettlementDetails': arrearSettledBills.map((b) => {
+        'billMonth': b.billMonth,
+        'amount': b.totalAmount,
+        'settledBy': b.arrearSettledByBillId,
+        'settledDate': b.arrearSettledDate?.toString(),
+      }).toList(),
+    };
+  }
+
+  // FIXED: Get tenant billing efficiency metrics with correct calculations
+  Map<String, dynamic> getTenantBillingEfficiency(String tenantId, List<Bill> allBills) {
+    final tenantBills = allBills.where((b) => b.tenantId == tenantId).toList();
+
+    final totalBills = tenantBills.length;
+    final regularPaidBills = tenantBills.where((b) => b.status == 'paid').length;
+    final arrearSettledBills = tenantBills.where((b) => b.status == 'arrear_settled').length;
+    final totalSettledBills = regularPaidBills + arrearSettledBills;
+
+    final settlementEfficiency = totalBills > 0 ? (totalSettledBills / totalBills) * 100 : 0.0;
+    final arrearConsolidationRate = totalSettledBills > 0 ? (arrearSettledBills / totalSettledBills) * 100 : 0.0;
+
+    // FIXED: Calculate effective bill amounts (excluding double counting)
+    final effectiveBills = tenantBills.where((b) => b.status != 'arrear_settled').toList();
+    final effectiveBilledAmount = effectiveBills.fold(0.0, (double sum, b) => sum + b.totalAmount);
+    final totalPaidAmount = tenantBills.where((b) => b.status == 'paid').fold(0.0, (double sum, b) => sum + (b.paidAmount ?? b.totalAmount));
+
+    return {
+      'totalBills': totalBills,
+      'regularPaidBills': regularPaidBills,
+      'arrearSettledBills': arrearSettledBills,
+      'settlementEfficiency': settlementEfficiency,
+      'arrearConsolidationRate': arrearConsolidationRate,
+      'pendingBillsCount': tenantBills.where((b) => b.status == 'pending' || b.status == 'partial').length,
+      'effectiveBilledAmount': effectiveBilledAmount, // FIXED: Excluding arrear_settled bills
+      'totalPaidAmount': totalPaidAmount,
+      'actualPaymentRate': effectiveBilledAmount > 0 ? (totalPaidAmount / effectiveBilledAmount) * 100 : 0.0,
+    };
+  }
+
+  // ADDED: Get comprehensive financial summary for a tenant
+  Map<String, dynamic> getTenantFinancialSummary(String tenantId, List<Bill> allBills, List<Payment> allPayments) {
+    final tenantBills = allBills.where((b) => b.tenantId == tenantId).toList();
+    final tenantPayments = allPayments.where((p) => p.tenantId == tenantId && p.status == 'confirmed').toList();
+
+    // Separate bills by status
+    final paidBills = tenantBills.where((b) => b.status == 'paid').toList();
+    final pendingBills = tenantBills.where((b) => b.status == 'pending' || b.status == 'partial').toList();
+    final arrearSettledBills = tenantBills.where((b) => b.status == 'arrear_settled').toList();
+    final effectiveBills = tenantBills.where((b) => b.status != 'arrear_settled').toList();
+
+    // Calculate amounts
+    final totalGeneratedAmount = tenantBills.fold(0.0, (double sum, b) => sum + b.totalAmount);
+    final effectiveBilledAmount = effectiveBills.fold(0.0, (double sum, b) => sum + b.totalAmount);
+    final totalPaidAmount = tenantPayments.fold(0.0, (double sum, p) => sum + p.amount);
+    final outstandingAmount = pendingBills.fold(0.0, (double sum, b) => sum + (b.remainingAmount ?? b.totalAmount));
+    final arrearSettledAmount = arrearSettledBills.fold(0.0, (double sum, b) => sum + b.totalAmount);
+
+    return {
+      'billCounts': {
+        'total': tenantBills.length,
+        'paid': paidBills.length,
+        'pending': pendingBills.length,
+        'arrearSettled': arrearSettledBills.length,
+        'effective': effectiveBills.length,
+      },
+      'amounts': {
+        'totalGenerated': totalGeneratedAmount, // All bills including arrear_settled
+        'effectiveBilled': effectiveBilledAmount, // Excluding arrear_settled (what tenant actually owes)
+        'totalPaid': totalPaidAmount,
+        'outstanding': outstandingAmount,
+        'arrearSettled': arrearSettledAmount, // Amount settled through arrear consolidation
+      },
+      'percentages': {
+        'paymentRate': effectiveBilledAmount > 0 ? (totalPaidAmount / effectiveBilledAmount) * 100 : 0.0,
+        'settlementEfficiency': tenantBills.isNotEmpty ? ((paidBills.length + arrearSettledBills.length) / tenantBills.length) * 100 : 0.0,
+        'arrearConsolidationRate': (paidBills.length + arrearSettledBills.length) > 0 ? (arrearSettledBills.length / (paidBills.length + arrearSettledBills.length)) * 100 : 0.0,
+      }
+    };
   }
 }
