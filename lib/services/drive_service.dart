@@ -187,7 +187,7 @@ class DriveService extends ChangeNotifier {
     }
   }
 
-  // Backup all data to Google Drive with improved error handling
+  // FIXED: Backup all data to Google Drive including payments
   Future<bool> backupToGoogleDrive() async {
     try {
       _setLoading(true);
@@ -215,11 +215,12 @@ class DriveService extends ChangeNotifier {
         return false;
       }
 
-      // Create backup data
+      // FIXED: Create backup data including payments
       print('Preparing backup data...');
       final backupData = {
         'tenants': await _storageService.readData('tenants.json'),
         'bills': await _storageService.readData('bills.json'),
+        'payments': await _storageService.readData('payments.json'), // ADDED: Payment data
         'settings': await _storageService.readSettings(),
         'backupDate': DateTime.now().toIso8601String(),
         'appVersion': '1.0.0',
@@ -231,11 +232,11 @@ class DriveService extends ChangeNotifier {
 
       print('Backup data size: ${jsonBytes.length} bytes');
       print('Tenants count: ${(backupData['tenants'] as List).length}');
-      print('Bills count: ${((backupData['bills'] as List).length)}');
+      print('Bills count: ${(backupData['bills'] as List).length}');
+      print('Payments count: ${(backupData['payments'] as List).length}'); // ADDED: Payment count
 
       // Check if backup file already exists
       final existingFile = await _findFileInFolder(BACKUP_FILE_NAME, folderId);
-
       final media = drive.Media(
         Stream.fromIterable([jsonBytes]),
         jsonBytes.length,
@@ -299,7 +300,6 @@ class DriveService extends ChangeNotifier {
 
       _lastSyncTime = DateTime.now().toIso8601String();
       await _saveSettings();
-
       print('Backup completed successfully at $_lastSyncTime');
       return true;
     } catch (e) {
@@ -312,7 +312,7 @@ class DriveService extends ChangeNotifier {
     }
   }
 
-  // Restore data from Google Drive
+  // FIXED: Restore data from Google Drive including payments
   Future<bool> restoreFromGoogleDrive() async {
     try {
       _setLoading(true);
@@ -360,6 +360,7 @@ class DriveService extends ChangeNotifier {
 
       final jsonString = utf8.decode(dataBytes);
       print('Downloaded backup data size: ${dataBytes.length} bytes');
+
       final backupData = jsonDecode(jsonString) as Map<String, dynamic>;
 
       // Validate backup data
@@ -368,9 +369,10 @@ class DriveService extends ChangeNotifier {
         return false;
       }
 
-      // Restore data
+      // FIXED: Restore data including payments
       await _storageService.writeData('tenants.json', backupData['tenants'] ?? []);
       await _storageService.writeData('bills.json', backupData['bills'] ?? []);
+      await _storageService.writeData('payments.json', backupData['payments'] ?? []); // ADDED: Restore payments
 
       // Merge settings carefully
       final currentSettings = await _storageService.readSettings();
@@ -384,6 +386,7 @@ class DriveService extends ChangeNotifier {
       await _storageService.writeSettings(mergedSettings);
 
       print('Data restored successfully from Google Drive');
+      print('Restored payments count: ${(backupData['payments'] as List).length}'); // ADDED: Log payment count
       return true;
     } catch (e) {
       print('Restore error: $e');
@@ -394,10 +397,10 @@ class DriveService extends ChangeNotifier {
     }
   }
 
-  // Validate backup data structure
+  // FIXED: Validate backup data structure including payments
   bool _validateBackupData(Map<String, dynamic> data) {
     try {
-      final requiredKeys = ['tenants', 'bills', 'settings', 'backupDate'];
+      final requiredKeys = ['tenants', 'bills', 'payments', 'settings', 'backupDate']; // ADDED: payments key
       for (final key in requiredKeys) {
         if (!data.containsKey(key)) {
           print('Backup validation failed: Missing key $key');
@@ -412,6 +415,12 @@ class DriveService extends ChangeNotifier {
 
       if (data['bills'] is! List) {
         print('Backup validation failed: bills is not a list');
+        return false;
+      }
+
+      // ADDED: Validate payments data
+      if (data['payments'] is! List) {
+        print('Backup validation failed: payments is not a list');
         return false;
       }
 

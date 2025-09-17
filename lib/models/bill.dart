@@ -8,13 +8,15 @@ class Bill {
   final double totalAmount;
   final DateTime generatedDate;
   final DateTime dueDate;
-  final String status;
-  final DateTime? paymentDate;
-  final double? paidAmount;
+  final String status; // pending, partial, paid, overdue
+  final DateTime? paymentDate; // Last payment date
+  final double? paidAmount; // Total amount paid (sum of all payments)
   final double? remainingAmount;
   final ElectricityReading? electricityReading;
   final double? arrearAmount; // Amount carried from previous bill
-  final DateTime? arrearPaidDate; // When arrear was paid
+  final DateTime? arrearPaidDate;
+  final List<String> paymentIds; // List of payment IDs for this bill
+  final double currentBillAmount; // Amount for current month only (excluding arrears)
 
   Bill({
     required this.id,
@@ -33,7 +35,20 @@ class Bill {
     this.electricityReading,
     this.arrearAmount,
     this.arrearPaidDate,
-  });
+    this.paymentIds = const [],
+    double? currentBillAmount,
+  }) : currentBillAmount = currentBillAmount ??
+      (rentAmount + electricityAmount + extraCharges.fold(0.0, (sum, charge) => sum + charge.amount));
+
+  // Helper methods
+  bool get hasArrear => arrearAmount != null && arrearAmount! > 0;
+  bool get isArrearPaid => arrearPaidDate != null;
+  bool get hasPayments => paymentIds.isNotEmpty;
+  double get totalPaid => paidAmount ?? 0.0;
+  double get totalRemaining => remainingAmount ?? 0.0;
+  bool get isFullyPaid => status == 'paid';
+  bool get isPartiallyPaid => status == 'partial';
+  bool get isOverdue => status == 'overdue' || (status != 'paid' && dueDate.isBefore(DateTime.now()));
 
   factory Bill.fromJson(Map<String, dynamic> json) {
     try {
@@ -51,6 +66,11 @@ class Bill {
       if (json['electricityReading'] != null) {
         reading = ElectricityReading.fromJson(
             json['electricityReading'] as Map<String, dynamic>);
+      }
+
+      List<String> paymentIds = [];
+      if (json['paymentIds'] != null) {
+        paymentIds = (json['paymentIds'] as List).cast<String>();
       }
 
       return Bill(
@@ -78,6 +98,8 @@ class Bill {
         arrearPaidDate: json['arrearPaidDate'] != null
             ? DateTime.parse(json['arrearPaidDate'])
             : null,
+        paymentIds: paymentIds,
+        currentBillAmount: (json['currentBillAmount'] as num?)?.toDouble(),
       );
     } catch (e) {
       print('Error parsing Bill from JSON: $e');
@@ -116,6 +138,8 @@ class Bill {
         'electricityReading': electricityReading?.toJson(),
         'arrearAmount': arrearAmount,
         'arrearPaidDate': arrearPaidDate?.toIso8601String(),
+        'paymentIds': paymentIds,
+        'currentBillAmount': currentBillAmount,
       };
     } catch (e) {
       print('Error converting Bill to JSON: $e');
@@ -133,19 +157,6 @@ class Bill {
       };
     }
   }
-
-  // Helper method to get current bill amount (excluding arrear)
-  double get currentBillAmount {
-    return rentAmount +
-        electricityAmount +
-        extraCharges.fold(0.0, (sum, charge) => sum + charge.amount);
-  }
-
-  // Helper method to check if bill has arrears
-  bool get hasArrear => arrearAmount != null && arrearAmount! > 0;
-
-  // Helper method to check if arrear is paid
-  bool get isArrearPaid => arrearPaidDate != null;
 }
 
 class ExtraCharge {

@@ -27,7 +27,8 @@ class DashboardScreen extends StatefulWidget {
   _DashboardScreenState createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> with TickerProviderStateMixin {
+class _DashboardScreenState extends State<DashboardScreen>
+    with TickerProviderStateMixin {
   int _currentIndex = 0;
   late final List<Widget> _screens;
 
@@ -204,11 +205,11 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
         Tween(begin: 0.0, end: 2 * math.pi).animate(_waveAnimationController);
 
     _particleAnimationController = AnimationController(
-      duration: Duration(seconds: 5),
+      duration: Duration(seconds: 15),
       vsync: this,
     );
     _particleAnimation =
-        Tween(begin: 0.0, end: 1.0).animate(_particleAnimationController);
+        Tween(begin: 0.0, end: 4.6).animate(_particleAnimationController);
 
     _slideAnimationController = AnimationController(
       duration: Duration(milliseconds: 1200),
@@ -399,12 +400,19 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
               borderRadius: 20,
             ),
             Positioned(
-              top: 0,
+              top: 5,
               left: 0,
               right: 0,
               height: 480,
               child: _buildFloatingParticles(),
             ),
+            // Positioned(
+            //   top: 50,
+            //   left: 0,
+            //   right: 0,
+            //   height: 480,
+            //   child: _buildFloatingParticles(),
+            // ),
             // Header with greeting and notification button
             SafeArea(
               child: Padding(
@@ -413,96 +421,16 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '$greeting,',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.white.withOpacity(0.8),
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                        Text(
-                          firstName,
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        // Notification button with badge
-                        Consumer<NotificationService>(
-                          builder: (context, notificationService, child) {
-                            return Stack(
-                              children: [
-                                Container(
-                                  padding: EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(0.2),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: IconButton(
-                                    icon: Icon(
-                                      Icons.notifications_outlined,
-                                      color: Colors.white,
-                                      size: 24,
-                                    ),
-                                    onPressed: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              NotificationScreen(),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                                if (notificationService!.unreadCount > 0)
-                                  Positioned(
-                                    right: 6,
-                                    top: 6,
-                                    child: Container(
-                                      padding: EdgeInsets.all(2),
-                                      decoration: BoxDecoration(
-                                        color: Colors.red,
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      constraints: BoxConstraints(
-                                        minWidth: 20,
-                                        minHeight: 20,
-                                      ),
-                                      child: Text(
-                                        notificationService.unreadCount > 99
-                                            ? '99+'
-                                            : notificationService.unreadCount
-                                                .toString(),
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                        textAlign: TextAlign.center,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
-                        SizedBox(width: 8),
-                        // Profile button
                         Consumer<AuthService>(
                           builder: (context, authService, child) {
                             return Container(
                               padding: EdgeInsets.all(4),
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.2),
+                                color: Colors.grey.withOpacity(0.2),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: PopupMenuButton<String>(
@@ -541,7 +469,7 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
                                         SizedBox(width: 8),
                                         Text('Logout',
                                             style:
-                                                TextStyle(color: Colors.red)),
+                                            TextStyle(color: Colors.red)),
                                       ],
                                     ),
                                   ),
@@ -549,21 +477,97 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
                                 child: CircleAvatar(
                                   radius: 20,
                                   backgroundColor:
-                                      Colors.white.withOpacity(0.2),
+                                  Colors.white.withOpacity(0.2),
                                   backgroundImage: authService.userPhotoUrl !=
-                                          null
+                                      null
                                       ? NetworkImage(authService.userPhotoUrl!)
                                       : null,
                                   child: authService.userPhotoUrl == null
                                       ? Icon(
-                                          Icons.person,
-                                          color: Colors.white,
-                                          size: 24,
-                                        )
+                                    Icons.person,
+                                    color: Colors.white,
+                                    size: 24,
+                                  )
                                       : null,
                                 ),
                               ),
                             );
+                          },
+                        ),
+                        SizedBox(width: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          children: [
+                            Text(
+                              '$greeting,',
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Colors.white.withOpacity(0.8),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Text(
+                              firstName,
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                                height: 0.75,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        // Notification button with badge
+                        Consumer<NotificationService>(
+                          builder: (context, notificationService, child) {
+                            return Container(
+                                // padding: EdgeInsets.all(4),
+                                // height: 25,
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Stack(
+                                  children: [
+                                    IconButton(
+                                      icon: Icon(
+                                        Icons.notifications,
+                                        color: Colors.white,
+                                        size: 28,
+                                      ),
+                                      onPressed: () {
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                NotificationScreen(),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    if (notificationService.unreadCount > 0)
+                                      Positioned(
+                                        right: 6,
+                                        top: 6,
+                                        child: Container(
+                                          padding: EdgeInsets.all(2),
+                                          decoration: BoxDecoration(
+                                            color: Colors.red,
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                          constraints: BoxConstraints(
+                                            minWidth: 2,
+                                            minHeight: 2,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ));
                           },
                         ),
                       ],
@@ -698,37 +702,7 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
     );
   }
 
-  // Keep all existing helper methods unchanged
-  // Map<String, dynamic> _calculateStats(TenantProvider tenantProvider, BillProvider billProvider) {
-  //   final totalTenants = tenantProvider.tenants.length;
-  //   final allBills = billProvider.bills;
-  //   final overdueBills = billProvider.getOverdueBills();
-  //   final paidBills = allBills.where((bill) => bill.status == 'paid').toList();
-  //   final pendingBills = allBills.where((bill) => bill.status == 'pending').toList();
-  //   final partialBills = allBills.where((bill) => bill.status == 'partial').toList();
-  //   final totalRevenue = paidBills.fold(0.0, (double sum, bill) => sum + (bill.paidAmount ?? bill.totalAmount));
-  //   final pendingAmount = pendingBills.fold(0.0, (double sum, bill) => sum + bill.totalAmount)
-  //       + partialBills.fold(0.0, (sum, bill) => sum + (bill.remainingAmount ?? 0));
-  //   final onTimeBills = allBills.where((bill) =>
-  //   bill.status == 'paid' && bill.paymentDate != null
-  //       && bill.paymentDate!.isBefore(bill.dueDate.add(Duration(days: 1)))
-  //   ).toList();
-  //
-  //   return {
-  //     'totalTenants': totalTenants,
-  //     'overdueBills': overdueBills.length,
-  //     'pendingBills': pendingBills.length + partialBills.length,
-  //     'paidOnTime': onTimeBills.length,
-  //     'totalRevenue': totalRevenue,
-  //     'pendingAmount': pendingAmount,
-  //     'allBills': allBills,
-  //     'paidBills': paidBills,
-  //     'overdueBillsList': overdueBills,
-  //   };
-  // }
-
-  Map<String, dynamic> _calculateStats(
-      TenantProvider tenantProvider, BillProvider billProvider) {
+  Map<String, dynamic> _calculateStats(TenantProvider tenantProvider, BillProvider billProvider) {
     final totalTenants = tenantProvider.tenants.length;
     final allBills = billProvider.bills;
 
@@ -992,6 +966,9 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
       IconData icon, Color tintColor) {
     return Container(
       margin: EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+      ),
       child: ClipRRect(
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
@@ -1093,8 +1070,7 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
     }
   }
 
-  Widget _buildBillsSliverList(BillProvider billProvider,
-      TenantProvider tenantProvider, Map<String, dynamic> stats) {
+  Widget _buildBillsSliverList(BillProvider billProvider, TenantProvider tenantProvider, Map<String, dynamic> stats) {
     final filteredBills = _getFilteredBills(stats['allBills']);
     filteredBills.sort((a, b) => b.generatedDate.compareTo(a.generatedDate));
 
@@ -1129,134 +1105,6 @@ class _AnimatedDashboardTabState extends State<AnimatedDashboardTab>
       ),
     );
   }
-
-  // Widget _buildUniformBillCard(Bill bill, Tenant tenant) {
-  //   return Container(
-  //     color: Colors.grey[50],
-  //     margin: EdgeInsets.symmetric(vertical: 12),
-  //     child: InkWell(
-  //       onTap: () {
-  //         Navigator.of(context).push(
-  //           MaterialPageRoute(
-  //             builder: (context) => BillDetailScreen(bill: bill, tenant: tenant),
-  //           ),
-  //         );
-  //       },
-  //       borderRadius: BorderRadius.circular(16),
-  //       child: Container(
-  //         padding: EdgeInsets.all(16),
-  //         decoration: BoxDecoration(
-  //           color: Colors.white,
-  //           borderRadius: BorderRadius.circular(16),
-  //           border: Border.all(color: Color(0xFF667eea).withOpacity(0.3), width: 1),
-  //         ),
-  //         child: Column(
-  //           crossAxisAlignment: CrossAxisAlignment.start,
-  //           children: [
-  //             Row(
-  //               children: [
-  //                 Container(
-  //                   width: 45,
-  //                   height: 45,
-  //                   decoration: BoxDecoration(
-  //                     color: Color(0xFF667eea),
-  //                     borderRadius: BorderRadius.circular(12),
-  //                   ),
-  //                   child: Center(
-  //                     child: Text(
-  //                       tenant.roomNumber,
-  //                       style: TextStyle(
-  //                         color: Colors.white,
-  //                         fontWeight: FontWeight.bold,
-  //                         fontSize: 14,
-  //                       ),
-  //                     ),
-  //                   ),
-  //                 ),
-  //                 SizedBox(width: 12),
-  //                 Expanded(
-  //                   child: Column(
-  //                     crossAxisAlignment: CrossAxisAlignment.start,
-  //                     children: [
-  //                       Text(
-  //                         tenant.name,
-  //                         style: TextStyle(
-  //                           fontSize: 16,
-  //                           fontWeight: FontWeight.bold,
-  //                           color: Colors.grey[800],
-  //                         ),
-  //                         overflow: TextOverflow.ellipsis,
-  //                       ),
-  //                       Text(
-  //                         bill.billMonth,
-  //                         style: TextStyle(
-  //                           color: Colors.grey[600],
-  //                           fontSize: 13,
-  //                         ),
-  //                       ),
-  //                     ],
-  //                   ),
-  //                 ),
-  //                 Column(
-  //                   crossAxisAlignment: CrossAxisAlignment.end,
-  //                   children: [
-  //                     Text(
-  //                       '₹${bill.totalAmount.toStringAsFixed(0)}',
-  //                       style: TextStyle(
-  //                         fontSize: 18,
-  //                         fontWeight: FontWeight.bold,
-  //                         color: Color(0xFF667eea),
-  //                       ),
-  //                     ),
-  //                     Container(
-  //                       padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-  //                       decoration: BoxDecoration(
-  //                         color: _getStatusColor(bill.status).withOpacity(0.1),
-  //                         borderRadius: BorderRadius.circular(8),
-  //                       ),
-  //                       child: Text(
-  //                         bill.status.toUpperCase(),
-  //                         style: TextStyle(
-  //                           color: _getStatusColor(bill.status),
-  //                           fontSize: 10,
-  //                           fontWeight: FontWeight.bold,
-  //                         ),
-  //                       ),
-  //                     ),
-  //                   ],
-  //                 ),
-  //               ],
-  //             ),
-  //             if (bill.status == 'partial' && bill.remainingAmount != null) ...[
-  //               SizedBox(height: 12),
-  //               Container(
-  //                 padding: EdgeInsets.all(10),
-  //                 decoration: BoxDecoration(
-  //                   color: Colors.blue.withOpacity(0.1),
-  //                   borderRadius: BorderRadius.circular(8),
-  //                 ),
-  //                 child: Row(
-  //                   children: [
-  //                     Icon(Icons.info_outline, size: 14, color: Colors.blue),
-  //                     SizedBox(width: 6),
-  //                     Text(
-  //                       'Remaining: ₹${bill.remainingAmount!.toStringAsFixed(0)}',
-  //                       style: TextStyle(
-  //                         color: Colors.blue[700],
-  //                         fontSize: 12,
-  //                         fontWeight: FontWeight.w500,
-  //                       ),
-  //                     ),
-  //                   ],
-  //                 ),
-  //               ),
-  //             ],
-  //           ],
-  //         ),
-  //       ),
-  //     ),
-  //   );
-  // }
 
   Widget _buildUniformBillCard(Bill bill, Tenant tenant) {
     // Determine the actual display status
@@ -1523,8 +1371,7 @@ class GlassyPillNavBar extends StatefulWidget {
   _GlassyPillNavBarState createState() => _GlassyPillNavBarState();
 }
 
-class _GlassyPillNavBarState extends State<GlassyPillNavBar>
-    with SingleTickerProviderStateMixin {
+class _GlassyPillNavBarState extends State<GlassyPillNavBar> with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _animation;
   int _oldIndex = 0;

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/bill.dart';
 import '../models/tenant.dart';
 import '../providers/bill_provider.dart';
+import '../providers/payment_provider.dart';
 import '../providers/tenant_provider.dart';
 import '../services/storage_service.dart';
 import '../services/calculation_service.dart';
@@ -651,6 +652,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
 
     try {
       final billProvider = Provider.of<BillProvider>(context, listen: false);
+      final paymentProvider = Provider.of<PaymentProvider>(context, listen: false);
       int billsGenerated = 0;
 
       for (final tenant in tenantProvider.tenants) {
@@ -745,6 +747,12 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
 
           await tenantProvider.updateTenant(updatedTenant);
           billsGenerated++;
+          // Update tenant consolidated amounts
+          await tenantProvider.updateTenantConsolidatedAmounts(
+            tenant.id,
+            billProvider.bills,
+            paymentProvider.payments,
+          );
         } catch (e) {
           print('Error generating bill for ${tenant.name}: $e');
         }

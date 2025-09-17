@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:tenant_flow/providers/payment_provider.dart';
 import 'package:tenant_flow/services/notification_service.dart';
 import 'providers/tenant_provider.dart';
 import 'providers/bill_provider.dart';
 import 'screens/dashboard_screen.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
-
 import 'services/auth_service.dart';
 import 'services/drive_service.dart';
 import 'screens/login_screen.dart';
-
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,8 +17,8 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  await NotificationService().initialize();
 
+  await NotificationService().initialize();
   runApp(MyApp());
 }
 
@@ -30,8 +29,11 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        // FIXED: Removed duplicate provider definitions
+        // Core providers (only define once)
         ChangeNotifierProvider(create: (context) => TenantProvider()),
         ChangeNotifierProvider(create: (context) => BillProvider()),
+        ChangeNotifierProvider(create: (context) => PaymentProvider()),
 
         // Authentication
         ChangeNotifierProvider(create: (context) => AuthService()),
@@ -62,7 +64,7 @@ class MyApp extends StatelessWidget {
   }
 
   ThemeData _buildTheme() {
-    const primaryColor = Color(0xFF2563EB); // Blue-600
+    const primaryColor = Color(0xFF25EBBD); // Blue-600
     const secondaryColor = Color(0xFF10B981); // Green-500
     const surfaceColor = Color(0xFFF8FAFC); // Slate-50
     const errorColor = Color(0xFFEF4444); // Red-500
@@ -116,7 +118,6 @@ class MyApp extends StatelessWidget {
   }
 }
 
-
 class AuthWrapper extends StatefulWidget {
   @override
   _AuthWrapperState createState() => _AuthWrapperState();
@@ -131,7 +132,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
   Future<void> _initializeServices() async {
     final authService = Provider.of<AuthService>(context, listen: false);
-
     // If user is authenticated, initialize other services
     if (authService.isAuthenticated) {
       await _loadDataAndServices();
@@ -141,15 +141,26 @@ class _AuthWrapperState extends State<AuthWrapper> {
   Future<void> _loadDataAndServices() async {
     final tenantProvider = Provider.of<TenantProvider>(context, listen: false);
     final billProvider = Provider.of<BillProvider>(context, listen: false);
+    final paymentProvider = Provider.of<PaymentProvider>(context, listen: false);
     final driveService = Provider.of<DriveService>(context, listen: false);
     final notificationService = Provider.of<NotificationService>(context, listen: false);
 
     try {
-      // Load local data first
+      // FIXED: Load all data (removed duplicate loading)
       await Future.wait([
         tenantProvider.loadTenants(),
         billProvider.loadBills(),
+        paymentProvider.loadPayments(),
       ]);
+
+      // Set up provider relationships
+      billProvider.setPaymentProvider(paymentProvider);
+
+      // Update consolidated amounts for all tenants
+      await tenantProvider.updateAllTenantsConsolidatedAmounts(
+        billProvider.bills,
+        paymentProvider.payments,
+      );
 
       // Try to sync with Google Drive if available
       // await driveService.autoSync();
@@ -165,7 +176,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
       // Show revenue notification if significant revenue collected recently
       _checkAndShowRevenueNotification(billProvider, notificationService);
-
     } catch (e) {
       print('Error loading data and services: $e');
     }
@@ -183,9 +193,9 @@ class _AuthWrapperState extends State<AuthWrapper> {
         .toList();
 
     if (recentPaidBills.isNotEmpty) {
-      final weeklyRevenue = recentPaidBills.fold<double>(
+      final weeklyRevenue = recentPaidBills.fold(
         0.0,
-            (sum, bill) => sum + (bill.paidAmount ?? bill.totalAmount),
+            (double sum, bill) => sum + (bill.paidAmount ?? bill.totalAmount),
       );
 
       if (weeklyRevenue > 0) {
@@ -253,14 +263,25 @@ class _DashboardScreenWithLoaderState extends State<DashboardScreenWithLoader> {
 
     final tenantProvider = Provider.of<TenantProvider>(context, listen: false);
     final billProvider = Provider.of<BillProvider>(context, listen: false);
+    final paymentProvider = Provider.of<PaymentProvider>(context, listen: false);
     final driveService = Provider.of<DriveService>(context, listen: false);
 
     try {
-      // Load data
+      // FIXED: Load data from all providers (removed duplicate loading)
       await Future.wait([
         tenantProvider.loadTenants(),
         billProvider.loadBills(),
+        paymentProvider.loadPayments(),
       ]);
+
+      // Set up provider relationships
+      billProvider.setPaymentProvider(paymentProvider);
+
+      // Update consolidated amounts
+      await tenantProvider.updateAllTenantsConsolidatedAmounts(
+        billProvider.bills,
+        paymentProvider.payments,
+      );
 
       // Auto sync with Drive
       await driveService.autoSync();

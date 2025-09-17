@@ -162,7 +162,6 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusColor = _getStatusColor();
-
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -288,11 +287,48 @@ class CalculationPreview extends StatelessWidget {
           ),
           if (showBreakdown) ...[
             const SizedBox(height: 12),
-            AmountRow(label: 'Rent', amount: rentAmount),
-            AmountRow(label: 'Electricity', amount: electricityAmount),
-            if (extraAmount > 0) AmountRow(label: 'Extra Charges', amount: extraAmount),
+            AmountRow(label: 'Monthly Rent', amount: rentAmount),
+            AmountRow(label: 'Electricity Bill', amount: electricityAmount),
+            if (extraAmount > 0) AmountRow(label: 'Additional Charges', amount: extraAmount),
             if (pendingAmount > 0) AmountRow(label: 'Previous Pending', amount: pendingAmount),
-            if (arrearAmount > 0) AmountRow(label: 'Arrear', amount: arrearAmount),
+            if (arrearAmount > 0) ...[
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.orange.withOpacity(0.5)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.account_balance_wallet, size: 16, color: Colors.orange),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Outstanding Arrear',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                            color: Colors.orange[700],
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      '₹${arrearAmount.toStringAsFixed(0)}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.orange[700],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const Divider(thickness: 2),
           ],
           Row(

@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 import '../models/bill.dart';
+import '../models/payment.dart';
 import '../services/storage_service.dart';
 import '../services/calculation_service.dart';
+import 'payment_provider.dart';
 
 class BillProvider with ChangeNotifier {
   List<Bill> _bills = [];
   final StorageService _storageService = StorageService();
+  PaymentProvider? _paymentProvider;
 
   List<Bill> get bills => _bills;
+
+  void setPaymentProvider(PaymentProvider paymentProvider) {
+    _paymentProvider = paymentProvider;
+  }
 
   Future<void> loadBills() async {
     try {
@@ -20,6 +27,7 @@ class BillProvider with ChangeNotifier {
           return null;
         }
       }).where((bill) => bill != null).cast<Bill>().toList();
+
       print('Loaded ${_bills.length} bills successfully');
       notifyListeners();
     } catch (e) {
@@ -32,9 +40,8 @@ class BillProvider with ChangeNotifier {
   Future<void> generateBill(Bill bill) async {
     try {
       print('Generating bill for tenant: ${bill.tenantId}');
-      print('Bill data: ${bill.toJson()}');
 
-      // Validate bill data using calculation service
+      // Validate bill data
       bool isValid = CalculationService.validateBillData(
         rentAmount: bill.rentAmount,
         electricityAmount: bill.electricityAmount,
@@ -56,102 +63,250 @@ class BillProvider with ChangeNotifier {
     }
   }
 
-  Future<void> updateBillStatus(
-      String billId,
-      String status, {
-        DateTime? paymentDate,
-        double? paidAmount,
-        double? remainingAmount,
-      }) async {
+  // FIXED: Enhanced payment processing with updated bill status logic
+  Future<void> recordPaymentForBill({
+    required String billId,
+    required double paymentAmount,
+    DateTime? paymentDate,
+    String paymentMethod = 'cash',
+    String? notes,
+  }) async {
     try {
-      final index = _bills.indexWhere((b) => b.id == billId);
-      if (index != -1) {
-        final bill = _bills[index];
-
-        // Check if this payment covers arrear from previous bill
-        if (paidAmount != null && bill.hasArrear && !bill.isArrearPaid) {
-          await _updatePreviousBillArrearStatus(
-              bill.tenantId,
-              paymentDate ?? DateTime.now()
-          );
-        }
-
-        _bills[index] = Bill(
-          id: bill.id,
-          tenantId: bill.tenantId,
-          billMonth: bill.billMonth,
-          rentAmount: bill.rentAmount,
-          electricityAmount: bill.electricityAmount,
-          extraCharges: bill.extraCharges,
-          totalAmount: bill.totalAmount,
-          generatedDate: bill.generatedDate,
-          dueDate: bill.dueDate,
-          status: status,
-          paymentDate: paymentDate ?? bill.paymentDate,
-          paidAmount: paidAmount ?? bill.paidAmount,
-          remainingAmount: remainingAmount ?? bill.remainingAmount,
-          electricityReading: bill.electricityReading,
-          arrearAmount: bill.arrearAmount,
-          arrearPaidDate: (paidAmount != null && bill.hasArrear)
-              ? (paymentDate ?? DateTime.now())
-              : bill.arrearPaidDate,
-        );
-
-        await _saveBills();
-        notifyListeners();
-        print('Bill status updated successfully');
-      } else {
-        print('Bill not found with ID: $billId');
+      final billIndex = _bills.indexWhere((b) => b.id == billId);
+      if (billIndex == -1) {
+        throw Exception('Bill not found with ID: $billId');
       }
+
+      final bill = _bills[billIndex];
+      final actualPaymentDate = paymentDate ?? DateTime.now();
+
+      // Record the payment first
+      if (_paymentProvider != null) {
+        await _paymentProvider!.recordPayment(
+          billId: billId,
+          tenantId: bill.tenantId,
+          amount: paymentAmount,
+          paymentDate: actualPaymentDate,
+          paymentMethod: paymentMethod,
+          notes: notes,
+        );
+      }
+
+      // Get all payments for this bill to calculate totals
+      final billPayments = _paymentProvider?.getPaymentsForBill(billId) ?? [];
+      final totalPaidForBill = billPayments
+          .where((p) => p.status == 'confirmed')
+          .fold(0.0, (double sum, payment) => sum + payment.amount);
+
+      // Calculate remaining amount
+      final remainingAmount = bill.totalAmount - totalPaidForBill;
+
+      // FIXED: Determine bill status with proper logic
+      String billStatus;
+      if (remainingAmount <= 0) {
+        billStatus = 'paid';
+      } else if (totalPaidForBill > 0) {
+        billStatus = 'partial';
+      } else {
+        billStatus = bill.status; // Keep existing status
+      }
+
+      // Update the bill with new payment information
+      final updatedPaymentIds = List<String>.from(bill.paymentIds);
+      if (_paymentProvider != null && billPayments.isNotEmpty) {
+        final latestPayment = billPayments.last;
+        if (!updatedPaymentIds.contains(latestPayment.id)) {
+          updatedPaymentIds.add(latestPayment.id);
+        }
+      }
+
+      // FIXED: Create updated bill with consolidated payment tracking
+      _bills[billIndex] = Bill(
+        id: bill.id,
+        tenantId: bill.tenantId,
+        billMonth: bill.billMonth,
+        rentAmount: bill.rentAmount,
+        electricityAmount: bill.electricityAmount,
+        extraCharges: bill.extraCharges,
+        totalAmount: bill.totalAmount,
+        generatedDate: bill.generatedDate,
+        dueDate: bill.dueDate,
+        status: billStatus,
+        paymentDate: billStatus == 'paid' ? actualPaymentDate : bill.paymentDate,
+        paidAmount: totalPaidForBill,
+        remainingAmount: remainingAmount > 0 ? remainingAmount : null,
+        electricityReading: bill.electricityReading,
+        arrearAmount: bill.arrearAmount,
+        arrearPaidDate: billStatus == 'paid' ? actualPaymentDate : bill.arrearPaidDate,
+        paymentIds: updatedPaymentIds,
+        currentBillAmount: bill.currentBillAmount,
+      );
+
+      await _saveBills();
+      notifyListeners();
+
+      print('Payment recorded successfully. Bill status: $billStatus, Total paid: $totalPaidForBill, Remaining: $remainingAmount');
+    } catch (e) {
+      print('Error recording payment: $e');
+      rethrow;
+    }
+  }
+
+  // FIXED: Updated method name to avoid confusion
+  Future<void> updateBillPaymentStatus({
+    required String billId,
+    required String status,
+    DateTime? paymentDate,
+    double? paymentAmount,
+    double? remainingAmount,
+  }) async {
+    try {
+      final billIndex = _bills.indexWhere((b) => b.id == billId);
+      if (billIndex == -1) {
+        throw Exception('Bill not found with ID: $billId');
+      }
+
+      final bill = _bills[billIndex];
+
+      // Get all payments for this bill to ensure consistency
+      final billPayments = _paymentProvider?.getPaymentsForBill(billId) ?? [];
+      final totalPaidForBill = billPayments
+          .where((p) => p.status == 'confirmed')
+          .fold(0.0, (double sum, payment) => sum + payment.amount);
+
+      // Calculate actual remaining amount
+      final actualRemainingAmount = bill.totalAmount - totalPaidForBill;
+
+      _bills[billIndex] = Bill(
+        id: bill.id,
+        tenantId: bill.tenantId,
+        billMonth: bill.billMonth,
+        rentAmount: bill.rentAmount,
+        electricityAmount: bill.electricityAmount,
+        extraCharges: bill.extraCharges,
+        totalAmount: bill.totalAmount,
+        generatedDate: bill.generatedDate,
+        dueDate: bill.dueDate,
+        status: status,
+        paymentDate: paymentDate ?? bill.paymentDate,
+        paidAmount: totalPaidForBill,
+        remainingAmount: actualRemainingAmount > 0 ? actualRemainingAmount : null,
+        electricityReading: bill.electricityReading,
+        arrearAmount: bill.arrearAmount,
+        arrearPaidDate: status == 'paid' ? (paymentDate ?? DateTime.now()) : bill.arrearPaidDate,
+        paymentIds: bill.paymentIds,
+        currentBillAmount: bill.currentBillAmount,
+      );
+
+      await _saveBills();
+      notifyListeners();
+      print('Bill status updated: $status');
     } catch (e) {
       print('Error updating bill status: $e');
       rethrow;
     }
   }
 
-  // IMPROVED: Update previous bill's arrear status when current bill is paid
-  Future<void> _updatePreviousBillArrearStatus(String tenantId, DateTime paidDate) async {
-    try {
-      // Find ALL previous bills with remaining amount for this tenant
-      final previousBills = _bills
-          .where((b) =>
-      b.tenantId == tenantId &&
-          b.remainingAmount != null &&
-          b.remainingAmount! > 0 &&
-          b.arrearPaidDate == null)
-          .toList();
+  // Get comprehensive billing history for a tenant
+  List<Bill> getBillsForTenant(String tenantId) {
+    return _bills
+        .where((bill) => bill.tenantId == tenantId)
+        .toList()
+      ..sort((a, b) => b.generatedDate.compareTo(a.generatedDate));
+  }
 
-      if (previousBills.isNotEmpty) {
-        // Sort by date and update all unpaid bills
-        previousBills.sort((a, b) => a.generatedDate.compareTo(b.generatedDate));
+  // Get bill summary for tenant
+  Map<String, dynamic> getBillSummaryForTenant(String tenantId) {
+    final tenantBills = getBillsForTenant(tenantId);
+    final totalBills = tenantBills.length;
+    final paidBills = tenantBills.where((b) => b.status == 'paid').length;
+    final pendingBills = tenantBills.where((b) => b.status == 'pending').length;
+    final partialBills = tenantBills.where((b) => b.status == 'partial').length;
+    final overdueBills = tenantBills.where((b) => b.isOverdue).length;
 
-        for (final previousBill in previousBills) {
-          final index = _bills.indexWhere((b) => b.id == previousBill.id);
-          if (index != -1) {
-            _bills[index] = Bill(
-              id: previousBill.id,
-              tenantId: previousBill.tenantId,
-              billMonth: previousBill.billMonth,
-              rentAmount: previousBill.rentAmount,
-              electricityAmount: previousBill.electricityAmount,
-              extraCharges: previousBill.extraCharges,
-              totalAmount: previousBill.totalAmount,
-              generatedDate: previousBill.generatedDate,
-              dueDate: previousBill.dueDate,
-              status: 'paid', // Mark as paid since arrear is now paid
-              paymentDate: previousBill.paymentDate,
-              paidAmount: previousBill.totalAmount, // Set full amount as paid
-              remainingAmount: 0.0, // Clear remaining amount
-              electricityReading: previousBill.electricityReading,
-              arrearAmount: previousBill.arrearAmount,
-              arrearPaidDate: paidDate, // Mark when arrear was paid
-            );
-          }
-        }
+    final totalBilledAmount = tenantBills.fold(0.0, (double sum, bill) => sum + bill.totalAmount);
+    final totalPaidAmount = tenantBills.fold(0.0, (double sum, bill) => sum + (bill.paidAmount ?? 0.0));
+    final totalOutstanding = tenantBills
+        .where((b) => b.status != 'paid')
+        .fold(0.0, (double sum, bill) => sum + (bill.remainingAmount ?? bill.totalAmount));
+
+    final lastBill = tenantBills.isNotEmpty ? tenantBills.first : null;
+    final nextDueDate = tenantBills
+        .where((b) => b.status != 'paid')
+        .map((b) => b.dueDate)
+        .fold<DateTime?>(null, (earliest, date) =>
+    earliest == null || date.isBefore(earliest) ? date : earliest);
+
+    return {
+      'totalBills': totalBills,
+      'paidBills': paidBills,
+      'pendingBills': pendingBills,
+      'partialBills': partialBills,
+      'overdueBills': overdueBills,
+      'totalBilledAmount': totalBilledAmount,
+      'totalPaidAmount': totalPaidAmount,
+      'totalOutstanding': totalOutstanding,
+      'lastBillDate': lastBill?.generatedDate,
+      'nextDueDate': nextDueDate,
+      'paymentPercentage': totalBilledAmount > 0 ? (totalPaidAmount / totalBilledAmount) * 100 : 0,
+    };
+  }
+
+  // Get overdue bills with enhanced logic
+  List<Bill> getOverdueBills() {
+    final now = DateTime.now();
+    return _bills
+        .where((bill) =>
+    bill.status != 'paid' &&
+        bill.dueDate.isBefore(now))
+        .toList();
+  }
+
+  // Get bills with partial payments
+  List<Bill> getPartiallyPaidBills() {
+    return _bills.where((bill) => bill.status == 'partial').toList();
+  }
+
+  // Calculate total pending amount for tenant (for new bill generation)
+  double getTotalPendingAmountForTenant(String tenantId, DateTime currentBillDate) {
+    final pendingBills = _bills
+        .where((b) =>
+    b.tenantId == tenantId &&
+        b.generatedDate.isBefore(currentBillDate) &&
+        b.status != 'paid')
+        .toList();
+
+    double totalPending = 0.0;
+    for (final bill in pendingBills) {
+      if (bill.status == 'pending') {
+        totalPending += bill.totalAmount;
+      } else if (bill.status == 'partial' && bill.remainingAmount != null) {
+        totalPending += bill.remainingAmount!;
       }
-    } catch (e) {
-      print('Error updating previous bill arrear status: $e');
     }
+    return totalPending;
+  }
+
+  // Get detailed bill information with payments
+  Map<String, dynamic> getBillWithPayments(String billId) {
+    final bill = _bills.firstWhere(
+            (b) => b.id == billId,
+        orElse: () => throw Exception('Bill not found')
+    );
+    final payments = _paymentProvider?.getPaymentsForBill(billId) ?? [];
+
+    return {
+      'bill': bill,
+      'payments': payments,
+      'totalPayments': payments.length,
+      'totalPaid': payments.fold(0.0, (double sum, p) => sum + p.amount),
+      'paymentHistory': payments.map((p) => {
+        'date': p.paymentDate,
+        'amount': p.amount,
+        'method': p.paymentMethod,
+        'notes': p.notes,
+      }).toList(),
+    };
   }
 
   Future<void> _saveBills() async {
@@ -173,128 +328,30 @@ class BillProvider with ChangeNotifier {
     }
   }
 
-  List<Bill> getBillsForTenant(String tenantId) {
-    try {
-      return _bills.where((bill) => bill.tenantId == tenantId).toList();
-    } catch (e) {
-      print('Error getting bills for tenant: $e');
-      return [];
-    }
-  }
-
-  List<Bill> getOverdueBills() {
-    try {
-      final now = DateTime.now();
-      return _bills
-          .where((bill) =>
-      bill.status != 'paid' &&
-          bill.dueDate.isBefore(now) &&
-          // IMPROVED: Don't show bills where arrear is already paid
-          !(bill.hasArrear && bill.isArrearPaid && bill.status == 'partial'))
-          .toList();
-    } catch (e) {
-      print('Error getting overdue bills: $e');
-      return [];
-    }
-  }
-
-  // IMPROVED: Get ALL pending amounts for a tenant (not just one previous bill)
-  double getTotalPendingAmountForTenant(String tenantId, DateTime currentBillDate) {
-    try {
-      final pendingBills = _bills
-          .where((b) =>
-      b.tenantId == tenantId &&
-          b.generatedDate.isBefore(currentBillDate) &&
-          (b.status == 'pending' ||
-              (b.status == 'partial' && b.remainingAmount != null && b.remainingAmount! > 0)))
-          .toList();
-
-      double totalPending = 0.0;
-      for (final bill in pendingBills) {
-        if (bill.status == 'pending') {
-          totalPending += bill.totalAmount;
-        } else if (bill.status == 'partial' && bill.remainingAmount != null) {
-          totalPending += bill.remainingAmount!;
-        }
-      }
-
-      print('Total pending amount for tenant $tenantId: ₹$totalPending');
-      return totalPending;
-    } catch (e) {
-      print('Error calculating total pending amount for tenant: $e');
-      return 0.0;
-    }
-  }
-
-  // Get previous bill with unpaid amount for arrear calculation (keep for backward compatibility)
-  Bill? getPreviousBillWithArrear(String tenantId, DateTime currentBillDate) {
-    try {
-      final previousBills = _bills
-          .where((b) =>
-      b.tenantId == tenantId &&
-          b.generatedDate.isBefore(currentBillDate) &&
-          b.remainingAmount != null &&
-          b.remainingAmount! > 0)
-          .toList();
-
-      if (previousBills.isNotEmpty) {
-        previousBills.sort((a, b) => b.generatedDate.compareTo(a.generatedDate));
-        return previousBills.first;
-      }
-      return null;
-    } catch (e) {
-      print('Error getting previous bill with arrear: $e');
-      return null;
-    }
-  }
-
-  // Delegate calculation methods to CalculationService
-  double getTotalExtraCharges(List<ExtraCharge> charges) {
-    return CalculationService.getTotalExtraCharges(charges);
-  }
-
-  double calculateBillTotal({
-    required double rentAmount,
-    required double electricityAmount,
-    required List<ExtraCharge> extraCharges,
-    double pendingAmount = 0.0,
-  }) {
-    return CalculationService.calculateBillTotal(
-      rentAmount: rentAmount,
-      electricityAmount: electricityAmount,
-      extraCharges: extraCharges,
-      pendingAmount: pendingAmount,
-    );
-  }
-
-  // Debug method to check bill data - delegate to service
-  void debugBillData(Bill bill) {
-    CalculationService.debugBillData(bill);
-  }
-
-  // IMPROVED: Statistics methods using CalculationService
+  // Statistics and reporting methods
   double getTotalRevenue() {
-    return CalculationService.calculateTotalRevenue(_bills);
+    return _bills
+        .where((bill) => bill.status == 'paid')
+        .fold(0.0, (sum, bill) => sum + bill.totalAmount);
   }
 
   double getTotalPendingAmount() {
-    // Only count bills that are truly pending (not where arrear is already paid)
-    final pendingBills = _bills.where((bill) =>
-    (bill.status == 'pending') ||
-        (bill.status == 'partial' && bill.remainingAmount != null && bill.remainingAmount! > 0 && !bill.isArrearPaid)
-    ).toList();
-
-    return pendingBills.fold(0.0, (sum, bill) {
-      if (bill.status == 'pending') {
-        return sum + bill.totalAmount;
-      } else if (bill.status == 'partial' && bill.remainingAmount != null) {
-        return sum + bill.remainingAmount!;
-      }
-      return sum;
-    });
+    return _bills
+        .where((bill) => bill.status != 'paid')
+        .fold(0.0, (sum, bill) => sum + (bill.remainingAmount ?? bill.totalAmount));
   }
 
   int getOverdueBillsCount() {
     return getOverdueBills().length;
+  }
+
+  // Get monthly revenue report
+  Map<String, double> getMonthlyRevenue() {
+    final monthlyRevenue = <String, double>{};
+    for (final bill in _bills.where((b) => b.status == 'paid')) {
+      final month = '${bill.generatedDate.year}-${bill.generatedDate.month.toString().padLeft(2, '0')}';
+      monthlyRevenue[month] = (monthlyRevenue[month] ?? 0) + (bill.paidAmount ?? bill.totalAmount);
+    }
+    return monthlyRevenue;
   }
 }
