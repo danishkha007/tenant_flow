@@ -17,9 +17,11 @@ class GenerateBillsScreen extends StatefulWidget {
 class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
   final _formKey = GlobalKey<FormState>();
   final StorageService _storageService = StorageService();
+
   Map<String, TextEditingController> _previousReadingControllers = {};
   Map<String, TextEditingController> _currentReadingControllers = {};
   Map<String, List<Map<String, TextEditingController>>> _extraCharges = {};
+
   double _electricityRate = 5.5;
   bool _isLoading = false;
 
@@ -169,8 +171,10 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
   void _initializeControllers(List<Tenant> tenants) {
     for (final tenant in tenants) {
       if (!_previousReadingControllers.containsKey(tenant.id)) {
+        // FIXED: Use the tenant's lastElectricityReading for initialization
         _previousReadingControllers[tenant.id] = TextEditingController(
-            text: tenant.lastElectricityReading?.toString() ?? '0');
+            text: tenant.lastElectricityReading?.toString() ?? '0'
+        );
         _currentReadingControllers[tenant.id] = TextEditingController();
         _extraCharges[tenant.id] = [];
       }
@@ -224,11 +228,34 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          Text(
-                            'Room ${tenant.roomNumber} • Rent: ₹${tenant.currentRent.toStringAsFixed(0)}',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Colors.grey[600],
-                            ),
+                          Row(
+                            children: [
+                              Text(
+                                'Room ${tenant.roomNumber} • Rent: ₹${tenant.currentRent.toStringAsFixed(0)}',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: Colors.grey[600],
+                                ),
+                              ),
+                              // FIXED: Display current electricity reading
+                              if (tenant.lastElectricityReading != null) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.amber.withOpacity(0.2),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    'Last: ${tenant.lastElectricityReading!.toStringAsFixed(0)} units',
+                                    style: TextStyle(
+                                      color: Colors.amber[700],
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ],
                       ),
@@ -394,10 +421,14 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     ),
                     keyboardType: TextInputType.number,
+                    readOnly: true, // FIXED: Make previous reading read-only since it comes from tenant data
+                    style: TextStyle(
+                      color: Colors.grey[700],
+                      fontWeight: FontWeight.w600,
+                    ),
                     validator: (value) {
                       if (value == null || value.isEmpty) return 'Required';
                       if (double.tryParse(value) == null) return 'Invalid';
@@ -433,16 +464,19 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
                   TextFormField(
                     controller: _currentReadingControllers[tenant.id],
                     decoration: InputDecoration(
-                      hintText: '0',
+                      hintText: 'Enter current reading',
                       suffixText: 'units',
                       filled: true,
-                      fillColor: Colors.grey[50],
+                      fillColor: Colors.white,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
+                        borderSide: BorderSide(color: Colors.blue.withOpacity(0.3)),
                       ),
-                      contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Theme.of(context).primaryColor, width: 2),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     ),
                     keyboardType: TextInputType.number,
                     validator: (value) {
@@ -706,7 +740,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
     });
   }
 
-  // FIXED: Enhanced bill generation with proper arrear tracking
+  // FIXED: Enhanced bill generation with proper arrear tracking AND electricity reading update
   Future<void> _generateBills() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -752,7 +786,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
             }
           }
 
-          // FIXED: Use enhanced bill generation with proper arrear tracking
+          // CRITICAL FIX: Pass tenant provider to bill generation for electricity reading update
           final bill = await billProvider.generateBillWithArrears(
             tenantId: tenant.id,
             billMonth: billMonth,
@@ -762,6 +796,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
             generatedDate: now,
             dueDate: dueDate,
             electricityReading: electricityReading,
+            tenantProvider: tenantProvider, // FIXED: Pass tenant provider for electricity update
           );
 
           billsGenerated++;
@@ -785,11 +820,26 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
             children: [
               const Icon(Icons.check_circle, color: Colors.white),
               const SizedBox(width: 8),
-              Text('$billsGenerated bills generated successfully with proper arrear tracking!'),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('$billsGenerated bills generated successfully!'),
+                    Text(
+                      'Electricity readings updated for next billing cycle',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white.withOpacity(0.8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
           backgroundColor: Colors.green,
-          duration: const Duration(seconds: 3),
+          duration: const Duration(seconds: 4),
         ),
       );
     } catch (e) {
@@ -826,26 +876,7 @@ class _GenerateBillsScreenState extends State<GenerateBillsScreen> {
   }
 }
 
-// Template components (simplified versions for the example)
-// class ClassyCard extends StatelessWidget {
-//   final Widget child;
-//   final EdgeInsetsGeometry? padding;
-//
-//   const ClassyCard({Key? key, required this.child, this.padding}) : super(key: key);
-//
-//   @override
-//   Widget build(BuildContext context) {
-//     return Card(
-//       elevation: 0,
-//       shape: RoundedRectangleBorder(
-//         borderRadius: BorderRadius.circular(16),
-//         side: BorderSide(color: Colors.grey[300]!),
-//       ),
-//       child: padding != null ? Padding(padding: padding!, child: child) : child,
-//     );
-//   }
-// }
-
+// Template components for the screen
 class GradientCard extends StatelessWidget {
   final Widget child;
   final List<Color> gradientColors;
@@ -945,7 +976,6 @@ class CalculationPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final total = rentAmount + electricityAmount + extraAmount + pendingAmount;
-
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -986,44 +1016,7 @@ class CalculationPreview extends StatelessWidget {
   }
 }
 
-// Simplified template components
-// class EmptyState extends StatelessWidget {
-//   final IconData icon;
-//   final String title;
-//   final String subtitle;
-//
-//   const EmptyState({Key? key, required this.icon, required this.title, required this.subtitle}) : super(key: key);
-//
-//   @override
-//   Widget build(BuildContext context) {
-//     return Center(
-//       child: Column(
-//         mainAxisAlignment: MainAxisAlignment.center,
-//         children: [
-//           Icon(icon, size: 64, color: Colors.grey[400]),
-//           const SizedBox(height: 16),
-//           Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-//           Text(subtitle, style: TextStyle(color: Colors.grey[600])),
-//         ],
-//       ),
-//     );
-//   }
-// }
-
-// class IconButtonCustom extends StatelessWidget {
-//   final IconData icon;
-//   final VoidCallback onPressed;
-//   final Color? color;
-//   final double? size;
-//
-//   const IconButtonCustom({Key? key, required this.icon, required this.onPressed, this.color, this.size}) : super(key: key);
-//
-//   @override
-//   Widget build(BuildContext context) {
-//     return IconButton(icon: Icon(icon, color: color, size: size), onPressed: onPressed);
-//   }
-// }
-
+// Placeholder classes for missing widgets
 class LoadingButton extends StatelessWidget {
   final String text;
   final String loadingText;
@@ -1071,6 +1064,63 @@ class SecondaryButton extends StatelessWidget {
       child: icon != null
           ? Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon), const SizedBox(width: 8), Text(text)])
           : Text(text),
+    );
+  }
+}
+
+class EmptyState extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  const EmptyState({Key? key, required this.icon, required this.title, required this.subtitle}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 64, color: Colors.grey[400]),
+          const SizedBox(height: 16),
+          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(subtitle, style: TextStyle(color: Colors.grey[600])),
+        ],
+      ),
+    );
+  }
+}
+
+class IconButtonCustom extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onPressed;
+  final Color? color;
+  final double? size;
+
+  const IconButtonCustom({Key? key, required this.icon, required this.onPressed, this.color, this.size}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(icon: Icon(icon, color: color, size: size), onPressed: onPressed);
+  }
+}
+
+class ClassyCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  const ClassyCard({Key? key, required this.child, this.padding}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 2,
+      margin: const EdgeInsets.only(bottom: 16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.grey[300]!),
+      ),
+      child: padding != null ? Padding(padding: padding!, child: child) : child,
     );
   }
 }

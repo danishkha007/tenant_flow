@@ -8,7 +8,7 @@ class Bill {
   final double totalAmount;
   final DateTime generatedDate;
   final DateTime dueDate;
-  final String status; // pending, partial, paid, overdue, arrear_settled
+  final String status; // pending, partial, paid, overdue, arrear_settled, arrear_included
   final DateTime? paymentDate; // Last payment date
   final double? paidAmount; // Total amount paid (sum of all payments)
   final double? remainingAmount;
@@ -18,10 +18,15 @@ class Bill {
   final List<String> paymentIds; // List of payment IDs for this bill
   final double currentBillAmount; // Amount for current month only (excluding arrears)
 
-  // FIXED: Added arrear tracking fields
+  // FIXED: Enhanced arrear tracking fields to prevent double billing
   final List<String> arrearBillIds; // Bills whose arrears are included in this bill
   final String? arrearSettledByBillId; // If this bill's arrear was settled by another bill
   final DateTime? arrearSettledDate; // When this bill's arrear was settled
+
+  // CRITICAL NEW: Fields to prevent bill amount inflation
+  final String? arrearIncludedInBillId; // If this bill's arrear is included in another bill
+  final DateTime? arrearIncludedDate; // When this bill's arrear was included in another bill
+  final double? arrearIncludedAmount; // Amount that was included as arrear in another bill
 
   Bill({
     required this.id,
@@ -45,10 +50,14 @@ class Bill {
     this.arrearBillIds = const [],
     this.arrearSettledByBillId,
     this.arrearSettledDate,
+    // NEW: Critical inflation prevention fields
+    this.arrearIncludedInBillId,
+    this.arrearIncludedDate,
+    this.arrearIncludedAmount,
   }) : currentBillAmount = currentBillAmount ??
       (rentAmount + electricityAmount + extraCharges.fold(0.0, (sum, charge) => sum + charge.amount));
 
-  // Helper methods
+  // Enhanced helper methods with inflation prevention
   bool get hasArrear => arrearAmount != null && arrearAmount! > 0;
   bool get isArrearPaid => arrearPaidDate != null;
   bool get hasPayments => paymentIds.isNotEmpty;
@@ -56,11 +65,24 @@ class Bill {
   double get totalRemaining => remainingAmount ?? 0.0;
   bool get isFullyPaid => status == 'paid';
   bool get isPartiallyPaid => status == 'partial';
-  bool get isOverdue => status == 'overdue' || (status != 'paid' && status != 'arrear_settled' && dueDate.isBefore(DateTime.now()));
+  bool get isOverdue => status == 'overdue' || (status != 'paid' && status != 'arrear_settled' && status != 'arrear_included' && dueDate.isBefore(DateTime.now()));
 
-  // FIXED: Added arrear settlement tracking
+  // CRITICAL: Enhanced arrear tracking with inflation prevention
   bool get isArrearSettledElsewhere => status == 'arrear_settled';
   bool get includesArrears => arrearBillIds.isNotEmpty;
+
+  // NEW CRITICAL: Check if this bill's arrear is included in another bill (PREVENTS INFLATION)
+  bool get isArrearIncludedElsewhere => status == 'arrear_included' || arrearIncludedInBillId != null;
+
+  // CRITICAL: This bill should be excluded from total calculations if handled elsewhere
+  bool get shouldExcludeFromTotals => status == 'arrearsettled' && arrearSettledByBillId != null;
+
+  // CRITICAL: Get actual outstanding amount considering arrear inclusion
+  double get actualOutstandingAmount {
+    if (shouldExcludeFromTotals) return 0.0; // PREVENTS DOUBLE COUNTING
+    if (isFullyPaid) return 0.0;
+    return remainingAmount ?? totalAmount;
+  }
 
   factory Bill.fromJson(Map<String, dynamic> json) {
     try {
@@ -123,6 +145,12 @@ class Bill {
         arrearSettledDate: json['arrearSettledDate'] != null
             ? DateTime.parse(json['arrearSettledDate'])
             : null,
+        // NEW CRITICAL: Parse arrear inclusion fields to prevent inflation
+        arrearIncludedInBillId: json['arrearIncludedInBillId']?.toString(),
+        arrearIncludedDate: json['arrearIncludedDate'] != null
+            ? DateTime.parse(json['arrearIncludedDate'])
+            : null,
+        arrearIncludedAmount: (json['arrearIncludedAmount'] as num?)?.toDouble(),
       );
     } catch (e) {
       print('Error parsing Bill from JSON: $e');
@@ -166,6 +194,10 @@ class Bill {
         'arrearBillIds': arrearBillIds,
         'arrearSettledByBillId': arrearSettledByBillId,
         'arrearSettledDate': arrearSettledDate?.toIso8601String(),
+        // NEW CRITICAL: Include arrear inclusion fields to prevent inflation
+        'arrearIncludedInBillId': arrearIncludedInBillId,
+        'arrearIncludedDate': arrearIncludedDate?.toIso8601String(),
+        'arrearIncludedAmount': arrearIncludedAmount,
       };
     } catch (e) {
       print('Error converting Bill to JSON: $e');
@@ -184,7 +216,7 @@ class Bill {
     }
   }
 
-  // FIXED: Create copy with arrear settlement
+  // FIXED: Enhanced copy method with arrear settlement
   Bill copyWithArrearSettlement({
     String? status,
     String? arrearSettledByBillId,
@@ -212,12 +244,51 @@ class Bill {
       arrearBillIds: arrearBillIds,
       arrearSettledByBillId: arrearSettledByBillId ?? this.arrearSettledByBillId,
       arrearSettledDate: arrearSettledDate ?? this.arrearSettledDate,
+      arrearIncludedInBillId: arrearIncludedInBillId,
+      arrearIncludedDate: arrearIncludedDate,
+      arrearIncludedAmount: arrearIncludedAmount,
+    );
+  }
+
+  // NEW CRITICAL: Copy method with arrear inclusion capability (PREVENTS INFLATION)
+  Bill copyWithArrearInclusion({
+    String? status,
+    String? arrearIncludedInBillId,
+    DateTime? arrearIncludedDate,
+    double? arrearIncludedAmount,
+  }) {
+    return Bill(
+      id: id,
+      tenantId: tenantId,
+      billMonth: billMonth,
+      rentAmount: rentAmount,
+      electricityAmount: electricityAmount,
+      extraCharges: extraCharges,
+      totalAmount: totalAmount,
+      generatedDate: generatedDate,
+      dueDate: dueDate,
+      status: status ?? this.status,
+      paymentDate: paymentDate,
+      paidAmount: paidAmount,
+      remainingAmount: remainingAmount,
+      electricityReading: electricityReading,
+      arrearAmount: arrearAmount,
+      arrearPaidDate: arrearPaidDate,
+      paymentIds: paymentIds,
+      currentBillAmount: currentBillAmount,
+      arrearBillIds: arrearBillIds,
+      arrearSettledByBillId: arrearSettledByBillId,
+      arrearSettledDate: arrearSettledDate,
+      // CRITICAL: Set arrear inclusion details
+      arrearIncludedInBillId: arrearIncludedInBillId ?? this.arrearIncludedInBillId,
+      arrearIncludedDate: arrearIncludedDate ?? this.arrearIncludedDate,
+      arrearIncludedAmount: arrearIncludedAmount ?? this.arrearIncludedAmount,
     );
   }
 
   @override
   String toString() {
-    return 'Bill(id: $id, month: $billMonth, tenant: $tenantId, total: $totalAmount, status: $status)';
+    return 'Bill(id: $id, month: $billMonth, tenant: $tenantId, total: $totalAmount, status: $status, shouldExclude: $shouldExcludeFromTotals)';
   }
 }
 

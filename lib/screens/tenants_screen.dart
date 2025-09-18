@@ -159,33 +159,33 @@ class TenantsScreen extends StatelessWidget {
             const SizedBox(height: 12),
 
             // Quick info chips
-            Row(
-              children: [
-                Expanded(
-                  child: _InfoChip(
-                    icon: Icons.phone,
-                    text: tenant.phone,
-                    color: Colors.blue,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _InfoChip(
-                    icon: Icons.currency_rupee,
-                    text: tenant.currentRent.toStringAsFixed(0),
-                    color: Colors.green,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _InfoChip(
-                    icon: Icons.calendar_today,
-                    text: '${tenant.billingDate}${_getOrdinalSuffix(tenant.billingDate)}',
-                    color: Colors.grey,
-                  ),
-                ),
-              ],
-            ),
+            // Row(
+            //   children: [
+            //     Expanded(
+            //       child: _InfoChip(
+            //         icon: Icons.phone,
+            //         text: tenant.phone,
+            //         color: Colors.blue,
+            //       ),
+            //     ),
+            //     const SizedBox(width: 8),
+            //     Expanded(
+            //       child: _InfoChip(
+            //         icon: Icons.currency_rupee,
+            //         text: tenant.currentRent.toStringAsFixed(0),
+            //         color: Colors.green,
+            //       ),
+            //     ),
+            //     const SizedBox(width: 8),
+            //     Expanded(
+            //       child: _InfoChip(
+            //         icon: Icons.calendar_today,
+            //         text: '${tenant.billingDate}${_getOrdinalSuffix(tenant.billingDate)}',
+            //         color: Colors.grey,
+            //       ),
+            //     ),
+            //   ],
+            // ),
 
             // Outstanding amount warning (if any)
             if (tenant.totalOutstandingAmount > 0) ...[

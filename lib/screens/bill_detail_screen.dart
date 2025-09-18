@@ -67,7 +67,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
             onPressed: _shareReceipt,
             tooltip: 'Share Receipt',
           ),
-          if (widget.bill.status != 'paid')
+          if (widget.bill.status != 'paid' && !widget.bill.isArrearSettledElsewhere && !widget.bill.isArrearIncludedElsewhere )
             PopupMenuButton<String>(
               onSelected: (value) {
                 if (value == 'mark_paid') {

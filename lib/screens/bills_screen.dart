@@ -6,7 +6,7 @@ import '../models/bill.dart';
 import '../models/tenant.dart';
 import '../services/calculation_service.dart';
 import 'bill_detail_screen.dart';
-import 'generate_bills_screen.dart';
+import 'generate_bills_screen.dart' hide ClassyCard, EmptyState, IconButtonCustom;
 import 'templates/templates.dart';
 
 class BillsScreen extends StatelessWidget {
@@ -166,7 +166,7 @@ class BillsScreen extends StatelessWidget {
             ),
 
             // Special Status Indicators
-            if (bill.hasArrear) ...[
+            if (bill.hasArrear && !bill.isArrearSettledElsewhere) ...[
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -238,51 +238,51 @@ class BillsScreen extends StatelessWidget {
             ],
 
             // Additional Details
-            if (bill.electricityReading != null || bill.extraCharges.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  if (bill.electricityReading != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.amber.withOpacity(0.5)),
-                      ),
-                      child: Text(
-                        'Electricity: ${bill.electricityReading!.unitsConsumed.toStringAsFixed(0)} units (${bill.electricityReading!.previousReading.toStringAsFixed(0)} → ${bill.electricityReading!.currentReading.toStringAsFixed(0)})',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.amber[800],
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  if (bill.extraCharges.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.purple.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.purple.withOpacity(0.5)),
-                      ),
-                      child: Text(
-                        'Extra: ${bill.extraCharges.map((c) => c.label).join(', ')}',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.purple[700],
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-              ),
-            ],
+            // if (bill.electricityReading != null || bill.extraCharges.isNotEmpty) ...[
+            //   const SizedBox(height: 12),
+            //   Wrap(
+            //     spacing: 8,
+            //     runSpacing: 4,
+            //     children: [
+            //       if (bill.electricityReading != null)
+            //         Container(
+            //           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            //           decoration: BoxDecoration(
+            //             color: Colors.amber.withOpacity(0.1),
+            //             borderRadius: BorderRadius.circular(6),
+            //             border: Border.all(color: Colors.amber.withOpacity(0.5)),
+            //           ),
+            //           child: Text(
+            //             'Electricity: ${bill.electricityReading!.unitsConsumed.toStringAsFixed(0)} units (${bill.electricityReading!.previousReading.toStringAsFixed(0)} → ${bill.electricityReading!.currentReading.toStringAsFixed(0)})',
+            //             style: TextStyle(
+            //               fontSize: 10,
+            //               color: Colors.amber[800],
+            //               fontWeight: FontWeight.w500,
+            //             ),
+            //           ),
+            //         ),
+            //       if (bill.extraCharges.isNotEmpty)
+            //         Container(
+            //           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            //           decoration: BoxDecoration(
+            //             color: Colors.purple.withOpacity(0.1),
+            //             borderRadius: BorderRadius.circular(6),
+            //             border: Border.all(color: Colors.purple.withOpacity(0.5)),
+            //           ),
+            //           child: Text(
+            //             'Extra: ${bill.extraCharges.map((c) => c.label).join(', ')}',
+            //             style: TextStyle(
+            //               fontSize: 10,
+            //               color: Colors.purple[700],
+            //               fontWeight: FontWeight.w500,
+            //             ),
+            //             maxLines: 1,
+            //             overflow: TextOverflow.ellipsis,
+            //           ),
+            //         ),
+            //     ],
+            //   ),
+            // ],
           ],
         ),
       ),

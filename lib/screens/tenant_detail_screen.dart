@@ -6,6 +6,7 @@ import '../models/payment.dart';
 import '../providers/payment_provider.dart';
 import '../providers/tenant_provider.dart';
 import '../providers/bill_provider.dart';
+import 'add_tenant_screen.dart';
 import 'templates/templates.dart';
 import 'add_payment_screen.dart';
 import 'bill_detail_screen.dart';
@@ -48,40 +49,49 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
             onPressed: () => _addPayment(context),
             tooltip: 'Add Payment',
           ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              switch (value) {
-                case 'edit':
-                  _editTenant(context);
-                  break;
-                case 'generate_bill':
-                  _generateBill(context);
-                  break;
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'edit',
-                child: Row(
-                  children: [
-                    Icon(Icons.edit, size: 18),
-                    SizedBox(width: 8),
-                    Text('Edit Tenant'),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'generate_bill',
-                child: Row(
-                  children: [
-                    Icon(Icons.receipt, size: 18),
-                    SizedBox(width: 8),
-                    Text('Generate Bill'),
-                  ],
-                ),
-              ),
-            ],
+          IconButton(
+              onPressed: () => _navigateToEditTenant(context, widget.tenant),
+              icon: Icon(Icons.edit),
+            tooltip: 'Edit Tenant',
           ),
+          // PopupMenuButton<String>(
+          //   onSelected: (value) {
+          //     switch (value) {
+          //       case 'edit':
+          //         _navigateToEditTenant(context, widget.tenant);
+          //         break;
+          //     //   case 'generate_bill':
+          //     //     Navigator.of(context).push(
+          //     //       MaterialPageRoute(
+          //     //         builder: (context) => BillDetailScreen(bill: bill, tenant: tenant),
+          //     //       ),
+          //     //     );
+          //     //     break;
+          //     }
+          //   },
+          //   itemBuilder: (context) => [
+          //     PopupMenuItem(
+          //       value: 'edit',
+          //       child: Row(
+          //         children: [
+          //           Icon(Icons.edit, size: 18),
+          //           SizedBox(width: 8),
+          //           Text('Edit Tenant'),
+          //         ],
+          //       ),
+          //     ),
+          //     // PopupMenuItem(
+          //     //   value: 'generate_bill',
+          //     //   child: Row(
+          //     //     children: [
+          //     //       Icon(Icons.receipt, size: 18),
+          //     //       SizedBox(width: 8),
+          //     //       Text('Generate Bill'),
+          //     //     ],
+          //     //   ),
+          //     // ),
+          //   ],
+          // ),
         ],
         bottom: TabBar(
           controller: _tabController,
@@ -113,9 +123,24 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
   }
 
   Widget _buildOverviewTab(TenantProvider tenantProvider, BillProvider billProvider, PaymentProvider paymentProvider) {
+    // CRITICAL FIX: Use the enhanced financial summary from tenant provider
+    final financialSummary = tenantProvider.getTenantFinancialSummary(
+        widget.tenant.id,
+        billProvider.bills,
+        paymentProvider.payments
+    );
+
     final billSummary = _getBillSummary(billProvider);
     final paymentSummary = _getPaymentSummary(paymentProvider);
-    final consolidatedSummary = _getConsolidatedSummary(billSummary, paymentSummary);
+
+    // CRITICAL FIX: Use corrected amounts from financial summary
+    final consolidatedSummary = {
+      'totalBilled': financialSummary['amounts']['effectiveBilled'] as double, // CRITICAL: Use effective billed amount
+      'totalPaid': financialSummary['amounts']['totalPaid'] as double,
+      'outstanding': financialSummary['amounts']['outstanding'] as double, // CRITICAL: Use actual outstanding
+      'isAdvancePaid': (financialSummary['amounts']['totalPaid'] as double) > (financialSummary['amounts']['effectiveBilled'] as double),
+      'paymentPercentage': financialSummary['percentages']['paymentRate'] as double,
+    };
 
     return SingleChildScrollView(
       padding: EdgeInsets.all(16),
@@ -125,6 +150,8 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
           _buildTenantInfoCard(),
           SizedBox(height: 16),
           _buildConsolidatedSummaryCard(consolidatedSummary),
+          SizedBox(height: 16),
+          _buildInflationPreventionCard(financialSummary), // CRITICAL NEW: Show inflation prevention details
           SizedBox(height: 16),
           _buildQuickStatsCards(billSummary, paymentSummary),
           SizedBox(height: 16),
@@ -231,6 +258,7 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
     );
   }
 
+  // CRITICAL FIX: Updated consolidated summary card using corrected amounts
   Widget _buildConsolidatedSummaryCard(Map<String, dynamic> summary) {
     final totalBilled = summary['totalBilled'] as double;
     final totalPaid = summary['totalPaid'] as double;
@@ -244,15 +272,16 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
           SectionHeader(
             title: 'Financial Summary',
             icon: Icons.account_balance_wallet,
+            // subtitle: 'Amounts exclude inflation from double-counting', // CRITICAL: Inform user about correction
           ),
           SizedBox(height: 20),
-
           // Total Billed vs Total Paid
           Row(
             children: [
               Expanded(
                 child: _SummaryTile(
                   title: 'Total Billed',
+                  subtitle: 'Corrected Amount', // CRITICAL: Show this is corrected
                   amount: totalBilled,
                   color: Colors.blue,
                   icon: Icons.receipt_long,
@@ -262,6 +291,7 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
               Expanded(
                 child: _SummaryTile(
                   title: 'Total Paid',
+                  subtitle: 'All Payments',
                   amount: totalPaid,
                   color: Colors.green,
                   icon: Icons.payment,
@@ -270,7 +300,6 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
             ],
           ),
           SizedBox(height: 16),
-
           // Outstanding or Advance
           Container(
             width: double.infinity,
@@ -357,6 +386,74 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
     );
   }
 
+  // CRITICAL NEW: Show inflation prevention information
+  Widget _buildInflationPreventionCard(Map<String, dynamic> financialSummary) {
+    final inflationPrevention = financialSummary['inflationPrevention'] as Map<String, dynamic>;
+    final inflationPrevented = inflationPrevention['inflationPrevented'] as double;
+    final excludedBills = inflationPrevention['excludedBills'] as int;
+
+    // Only show if there's actually inflation being prevented
+    if (inflationPrevented <= 0) return SizedBox.shrink();
+
+    return ClassyCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader(
+            title: 'Inflation Prevention',
+            icon: Icons.shield,
+            // subtitle: 'System prevents double-counting of arrear amounts',
+          ),
+          SizedBox(height: 16),
+          Container(
+            padding: EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.green.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.green.withOpacity(0.3)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.security, color: Colors.green, size: 32),
+                SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Inflation Prevented',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green[700],
+                        ),
+                      ),
+                      Text(
+                        '₹${inflationPrevented.toStringAsFixed(0)}',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green[700],
+                        ),
+                      ),
+                      Text(
+                        '$excludedBills bills excluded from totals',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey[600],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildQuickStatsCards(Map<String, dynamic> billSummary, Map<String, dynamic> paymentSummary) {
     return Row(
       children: [
@@ -364,7 +461,7 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
           child: _StatCard(
             title: 'Total Bills',
             value: '${billSummary['totalBills']}',
-            subtitle: '${billSummary['paidBills']} paid',
+            subtitle: '${billSummary['effectiveBills']} effective', // CRITICAL: Show effective bills count
             icon: Icons.receipt,
             color: Colors.blue,
           ),
@@ -396,7 +493,6 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
             icon: Icons.history,
           ),
           SizedBox(height: 16),
-
           if (recentBills.isEmpty && recentPayments.isEmpty)
             Center(
               child: Padding(
@@ -491,6 +587,7 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
     );
   }
 
+  // CRITICAL FIX: Enhanced bills tab with proper status display
   Widget _buildBillsTab(BillProvider billProvider, PaymentProvider paymentProvider) {
     final bills = billProvider.getBillsForTenant(widget.tenant.id);
 
@@ -508,13 +605,13 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
       itemBuilder: (context, index) {
         final bill = bills[index];
         final billPayments = paymentProvider.getPaymentsForBill(bill.id);
-
-        return _buildBillCard(bill, billPayments);
+        return _buildBillCard(bill, billPayments, billProvider);
       },
     );
   }
 
-  Widget _buildBillCard(Bill bill, List<Payment> payments) {
+  // CRITICAL FIX: Enhanced bill card with proper status information
+  Widget _buildBillCard(Bill bill, List<Payment> payments, BillProvider billProvider) {
     return ClassyCard(
       child: InkWell(
         onTap: () => _viewBillDetail(bill),
@@ -555,6 +652,16 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
                           fontSize: 14,
                         ),
                       ),
+                      // CRITICAL: Show if bill is excluded from totals
+                      if (bill.shouldExcludeFromTotals)
+                        Text(
+                          'Excluded from totals (prevents inflation)',
+                          style: TextStyle(
+                            color: Colors.orange[600],
+                            fontSize: 12,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -574,6 +681,124 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
                 ),
               ],
             ),
+
+            // CRITICAL NEW: Arrear Settlement Information
+            if (bill.status == 'arrear_settled') ...[
+              SizedBox(height: 12),
+              Container(
+                padding: EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.check_circle, color: Colors.blue, size: 16),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Arrear Settled',
+                            style: TextStyle(
+                              color: Colors.blue[700],
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (bill.arrearSettledByBillId != null) ...[
+                            FutureBuilder<Bill?>(
+                              future: _getBillById(billProvider, bill.arrearSettledByBillId!),
+                              builder: (context, snapshot) {
+                                if (snapshot.hasData && snapshot.data != null) {
+                                  return Text(
+                                    'Settled by payment for ${snapshot.data!.billMonth}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey[600],
+                                    ),
+                                  );
+                                }
+                                return Text(
+                                  'Settled by another payment',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey[600],
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            // CRITICAL NEW: Arrear Inclusion Information
+            if (bill.status == 'arrear_included') ...[
+              SizedBox(height: 12),
+              Container(
+                padding: EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.purple.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.merge_type, color: Colors.purple, size: 16),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Amount Included as Arrear',
+                            style: TextStyle(
+                              color: Colors.purple[700],
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (bill.arrearIncludedInBillId != null) ...[
+                            FutureBuilder<Bill?>(
+                              future: _getBillById(billProvider, bill.arrearIncludedInBillId!),
+                              builder: (context, snapshot) {
+                                if (snapshot.hasData && snapshot.data != null) {
+                                  return Text(
+                                    'Included in bill for ${snapshot.data!.billMonth}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey[600],
+                                    ),
+                                  );
+                                }
+                                return Text(
+                                  'Included in another bill',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey[600],
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                          if (bill.arrearIncludedAmount != null)
+                            Text(
+                              'Amount: ₹${bill.arrearIncludedAmount!.toStringAsFixed(0)}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             // Payment Summary
             if (payments.isNotEmpty) ...[
@@ -643,6 +868,19 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
                 ),
               ),
             ],
+
+            // CRITICAL: Show actual outstanding amount vs total amount
+            if (bill.actualOutstandingAmount != bill.totalAmount) ...[
+              SizedBox(height: 8),
+              Text(
+                'Actual Outstanding: ₹${bill.actualOutstandingAmount.toStringAsFixed(0)}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey[600],
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -682,7 +920,6 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
             status: 'unknown',
           ),
         );
-
         return _buildPaymentCard(payment, bill);
       },
     );
@@ -762,18 +999,21 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
     );
   }
 
-  // Helper methods for calculations
+  // CRITICAL FIX: Enhanced helper methods using corrected bill summary
   Map<String, dynamic> _getBillSummary(BillProvider billProvider) {
-    final bills = billProvider.getBillsForTenant(widget.tenant.id);
+    final billSummary = billProvider.getBillSummaryForTenant(widget.tenant.id);
 
     return {
-      'totalBills': bills.length,
-      'paidBills': bills.where((b) => b.status == 'paid').length,
-      'pendingBills': bills.where((b) => b.status == 'pending').length,
-      'partialBills': bills.where((b) => b.status == 'partial').length,
-      'overdueBills': bills.where((b) => b.isOverdue).length,
-      'totalBilledAmount': bills.fold(0.0, (double sum, b) => sum + b.totalAmount),
-      'totalPaidFromBills': bills.fold(0.0, (double sum, b) => sum + (b.paidAmount ?? 0.0)),
+      'totalBills': billSummary['totalBills'],
+      'effectiveBills': billSummary['effectiveBills'], // CRITICAL: Show effective bills
+      'paidBills': billSummary['paidBills'],
+      'pendingBills': billSummary['pendingBills'],
+      'partialBills': billSummary['partialBills'],
+      'overdueBills': billSummary['overdueBills'],
+      'arrearSettledBills': billSummary['arrearSettledBills'],
+      'arrearIncludedBills': billSummary['arrearIncludedBills'], // CRITICAL: Show arrear included bills
+      'totalBilledAmount': billSummary['effectiveBilledAmount'], // CRITICAL: Use effective billed amount
+      'totalPaidFromBills': billSummary['totalPaidAmount'],
     };
   }
 
@@ -792,22 +1032,17 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
     };
   }
 
-  Map<String, dynamic> _getConsolidatedSummary(Map<String, dynamic> billSummary, Map<String, dynamic> paymentSummary) {
-    final totalBilled = billSummary['totalBilledAmount'] as double;
-    final totalPaid = paymentSummary['totalPaidAmount'] as double;
-    final outstanding = totalBilled - totalPaid;
-
-    return {
-      'totalBilled': totalBilled,
-      'totalPaid': totalPaid,
-      'outstanding': outstanding,
-      'isAdvancePaid': totalPaid > totalBilled,
-      'paymentPercentage': totalBilled > 0 ? (totalPaid / totalBilled) * 100 : 0,
-    };
-  }
-
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  // Helper method to get bill by ID
+  Future<Bill?> _getBillById(BillProvider billProvider, String billId) async {
+    try {
+      return billProvider.bills.firstWhere((b) => b.id == billId);
+    } catch (e) {
+      return null;
+    }
   }
 
   // Action methods
@@ -820,9 +1055,12 @@ class _TenantDetailScreenState extends State<TenantDetailScreen>
     );
   }
 
-  void _editTenant(BuildContext context) {
-    // Navigate to edit tenant screen
-    // This would be implemented similar to AddTenantScreen but with existing data
+  void _navigateToEditTenant(BuildContext context, Tenant tenant) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => AddTenantScreen(tenant: tenant),
+      ),
+    );
   }
 
   void _generateBill(BuildContext context) {
@@ -898,12 +1136,14 @@ class _InfoTile extends StatelessWidget {
 
 class _SummaryTile extends StatelessWidget {
   final String title;
+  final String subtitle;
   final double amount;
   final Color color;
   final IconData icon;
 
   const _SummaryTile({
     required this.title,
+    required this.subtitle,
     required this.amount,
     required this.color,
     required this.icon,
@@ -928,6 +1168,13 @@ class _SummaryTile extends StatelessWidget {
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: color,
+            ),
+          ),
+          Text(
+            subtitle,
+            style: TextStyle(
+              fontSize: 10,
+              color: Colors.grey[600],
             ),
           ),
           SizedBox(height: 8),
